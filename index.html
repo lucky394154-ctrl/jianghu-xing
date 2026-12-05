@@ -1578,6 +1578,7 @@ function render(){
     Z=clamp(VH/640,.9,1.3);const vw=VW/Z,vh=VH/Z;setCam(vw,vh,OWW*OWT,OWH*OWT);
     c.setTransform(DPR*Z,0,0,DPR*Z,-CAM.x*DPR*Z,-CAM.y*DPR*Z);
     drawOverworldBase(c,CAM.x,CAM.y,vw,vh,TIME);
+    if(typeof drawPoiMarks==='function')drawPoiMarks(c,CAM.x,CAM.y,vw,vh,TIME);
     const es=WANDER.map(w=>({y:w.y,k:'foe',w}));es.push({y:G.p.y,k:'me'});es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));
   }else if(G.mode==='scene'&&S){
     Z=clamp(VH/520,1,1.6);const vw=VW/Z,vh=VH/Z,mw=S.w*ST,mh=S.h*ST;setCam(vw,vh,mw,mh);
@@ -1599,7 +1600,7 @@ function update(dt){
   updatePlayer(dt);const p=G.p;
   if(G.mode==='over'){
     const r=regionAtPx(p.x,p.y);if(r!==LASTREG){if(LASTREG)banner(REG[r].n,REG[r].note);LASTREG=r;$('h-where').textContent=REG[r].n}
-    updateWander(dt);
+    updateWander(dt);if(typeof advTick==='function')advTick(dt);
   }else if(G.mode==='scene'){
     $('h-where').textContent=LOCS[G.loc].n;
     if(p.y>(S.h-1)*ST+2&&p.x>S.exitX[0]&&p.x<S.exitX[1])leaveLoc();
@@ -1830,7 +1831,7 @@ const say=(n,t)=>dlg(n,t,null).then(()=>{});
 const ask=(n,t,c)=>dlg(n,t,c);
 
 /* ---- 行囊選單 ---- */
-const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['log','更新日誌'],['sys','設定']];
+const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['adv','奇遇錄'],['log','更新日誌'],['sys','設定']];
 const TYPEN={med:'丹藥酒食',wpn:'兵器',arm:'衣甲',manual:'密籍',good:'貨物',misc:'雜物',seal:'印信'};
 function openMenu(tab){
   const el=$('menu');let cur=tab||'status',sel=null;el.hidden=false;
@@ -1879,6 +1880,7 @@ function openMenu(tab){
     for(const id in LOCS){const m=locXY(id),x=m.x*k,y=m.y*k,v=G.vis[id];c.fillStyle=v?'#b0322b':'rgba(60,50,35,.5)';c.beginPath();c.arc(x,y,v?4.5:3,0,6.3);c.fill();
       c.font=(v?'bold 12px ':'11px ')+FONT_B;c.lineWidth=3.5;c.strokeStyle='rgba(244,236,214,.95)';const t=v?LOCS[id].n:'？';c.strokeText(t,x,y+12);c.fillStyle=v?'#1d1a16':'#8a8170';c.fillText(t,x,y+12);
       if(sel===id){c.strokeStyle='#b0322b';c.lineWidth=2;c.beginPath();c.arc(x,y,9,0,6.3);c.stroke()}}
+    if(typeof advMapMarks==='function')advMapMarks(c,k);
     const a=pos();c.fillStyle='#1d3a6a';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(a.x*k,a.y*k-9);c.lineTo(a.x*k+6,a.y*k);c.lineTo(a.x*k,a.y*k+9);c.lineTo(a.x*k-6,a.y*k);c.closePath();c.stroke();c.fill();
     cv2.onclick=e=>{const r=cv2.getBoundingClientRect(),mx=(e.clientX-r.left)*(W/r.width),my=(e.clientY-r.top)*(W/r.width);let best=null,bd=22;
       for(const id in LOCS){const m=locXY(id),dd=dist(mx,my,m.x*k,m.y*k);if(dd<bd){bd=dd;best=id}}
@@ -1892,12 +1894,12 @@ function openMenu(tab){
     return'<h3>行程</h3><div class="row2" style="flex-wrap:wrap"><button class="btn" data-sys="save">立即存檔</button><button class="btn" data-sys="code">存檔碼</button><button class="btn" data-sys="title">回到標題</button><button class="btn" data-sys="wipe" id="wipeb">清除存檔</button></div>'+
       '<h3 style="margin-top:14px">樂聲</h3><div class="snd-row"><button class="btn" data-snd="on"></button><button class="btn" data-snd="sfx"></button></div><div class="snd-row"><span class="k">音量</span><input id="snd-vol" type="range" min="0" max="100" step="5" aria-label="音量"></div><p class="k">首次須點一下畫面，瀏覽器才肯出聲。樂聲為即時合成之國樂，各地、城鎮、戰鬥曲調各異。</p>'+
       '<h3 style="margin-top:14px">操作</h3><p class="k">鍵盤：方向鍵／WASD 行走；空白鍵、Enter 或 E 互動；Esc、Tab 或 I 開關行囊；戰鬥中可按數字鍵。習得輕功後，行走時按住 Shift 疾行。<br>手機：左下搖桿行走，右下「問」字互動，右上「囊」開行囊。習得輕功後，「問」字上方多一個「輕」字，點一下開啟疾行，再點一下收功。</p>'+
-      '<h3 style="margin-top:14px">江湖提點</h3><p class="k">① 頭上有紅「！」者可接任務，金「？」者可交差。② 各地特產價賤，運到稀缺之地可獲利；詳見商舖價籤。③ 入門派須先過試煉，試煉授「印信」，集齊五派印信可登論劍臺。④ 野外遇強敵可逃走，傷重回客棧歇息。</p>';
+      '<h3 style="margin-top:14px">江湖提點</h3><p class="k">① 頭上有紅「！」者可接任務，金「？」者可交差。② 各地特產價賤，運到稀缺之地可獲利；詳見商舖價籤。③ 入門派須先過試煉，試煉授「印信」，集齊五派印信可登論劍臺。④ 野外遇強敵可逃走，傷重回客棧歇息。 ⑤ 行路途中偶有「奇遇」，可自行抉擇；茶棚說書、路人閒談常透露隱祕之地的線索，探明之處會記入「奇遇錄」並於輿圖留下朱印。</p>';
   }
   function render(){
     if(cur==='log')logSeen();
     el.innerHTML='<div class="panel"><div class="tabs">'+TABS.map(t=>'<button class="btn'+(t[0]===cur?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+((t[0]==='status'&&(G.p.pts|0)>0)||(t[0]==='log'&&logUnread())?' <span style="color:#e8b923">●</span>':'')+'</button>').join('')+'<button class="btn x" data-x="1">關閉</button></div><div class="mbody" id="mb"></div></div>';
-    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='log'?logBody():sysBody();
+    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='adv'?advBody():cur==='log'?logBody():sysBody();
     if(cur==='map')drawMap();
     if(cur==='sys'){const r=$('snd-vol');if(r)r.oninput=()=>sndVol(r.value/100);sndRefresh()}
   }
@@ -2791,8 +2793,14 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.4';
+const GAME_VER='1.5';
 const CHANGELOG=[
+ {v:'1.5',d:'2026/12/05',t:'奇遇四方',a:[
+  ['新','野外奇遇 16 種：行路途中會隨機遇上事件——路旁傷者、山賊攔路、採藥老叟、古道茶棚、松下高人、迷途商旅、拾得錢袋、溪畔垂釣、路邊說書、山崗舞劍、少年挑戰、崖下山洞、荒廟殘燈、落難行人、書生出謎、流星墜野。怎麼選，結果就不同；城鎮附近不會遇上。'],
+  ['新','隱祕之地 9 處：思過崖、終南古墓、桃源洞天、黃山劍塚、蓬萊海市、青城幽谷、樓蘭遺城、崑崙墟、塞北將軍冢。走近才會發現，每處僅一次；功力不足者會被告知「尚淺」而不敢深入。可得失傳武功、神兵、屬性點與稀世珍寶。'],
+  ['新','線索：救人、打聽、聽說書，有機會得知隱祕之地的傳聞。得線索後，大地圖與輿圖會以朱紅虛線圈出大致範圍，走近時也有提示；探明之處留下朱印。'],
+  ['新','囊中新增「奇遇錄」頁，記下遇過的奇遇與探明的隱祕之地。'],
+  ['新','六部新武功：無招劍意、寒玉訣、桃源導引、天外飛仙、清商琴音、破陣刀法（密籍藏於隱祕之地）；另有三柄劍塚名劍（取其一）、金絲軟甲，以及來歷不凡的隕鐵。']]},
  {v:'1.4',d:'2026/12/02',t:'江湖更闊',a:[
   ['新','新增十處地點：開封（運河木橋）、襄陽（鼓樓）、杭州（西湖與寶塔）、泰山（石階與三處摩崖石刻）、大同（鐘樓）、桂林（峰林與竹海）、嘉峪關、吐魯番（葡萄架）、瀋陽（雪城）、麗江（古城）。各有商舖、居民、傳聞與地景，並以驛路接上既有的天下。'],
   ['新','新增 43 件任務：剿匪、獵獸、尋物、送信，以及兩城互相往來的連環託付（杭州龍井茶莊與洛陽牡丹園）。'],
@@ -2833,6 +2841,422 @@ function logBody(){
     e.a.map(x=>'<li><b class="tg '+(x[0]==='新'?'n':x[0]==='改'?'c':'f')+'">'+x[0]+'</b>'+esc(x[1])+'</li>').join('')+'</ul></div>').join('')+
     '<p class="k" style="margin-top:10px">日後每次更新，都會記在此處。</p>';
 }
+/* ===== 奇遇與隱藏事件（1.5）：引擎 =====
+   ADV：野外奇遇，行路時隨機觸發，可重複。POI：隱祕之地，定點、一次性，走近才觸發。
+   旗標存於 G.flags（舊存檔無此旗標＝尚未遇過，向下相容）：adv_<id>＝遇過次數　poi_<id>＝已探明　hint_<id>＝已得線索
+   內容檔：p16b_adv1.js、p16c_adv2.js（野外奇遇）、p16d_poi.js（隱祕之地）。 */
+const ADV={},POI={},ADVS={acc:0,need:2400,cd:30,px:null,py:null,last:''};
+const advN=id=>(G.flags['adv_'+id]|0),poiDone=id=>!!G.flags['poi_'+id],poiHint=id=>!!G.flags['hint_'+id];
+/* 獎勵依玩家等級縮放：k 銀＝k×(20+8×等級)；k 歷練＝1.5×k×本級所需 */
+const advGold=k=>Math.round(k*(20+8*G.p.lv)),advExp=k=>Math.round(1.5*k*need(G.p.lv));
+const advT=()=>owT(G.p.x,G.p.y),advLv=d=>Math.max(1,Math.min(G.p.lv+(d||0),40));
+const advFoe=()=>{const f=REG[regionAtPx(G.p.x,G.p.y)].foes;return f&&f.length?pick(f):'shanzei'};
+function advNear(code,r){const p=G.p,tx=Math.floor(p.x/OWT),ty=Math.floor(p.y/OWT);
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=tx+dx,y=ty+dy;if(x>=0&&y>=0&&x<OWW&&y<OWH&&OW.T[y*OWW+x]===code)return true}return false}
+function advHeal(){const s=stat();G.p.hp=s.mhp;G.p.mp=s.mmp;hud()}
+function advHurt(f){const s=stat();G.p.hp=Math.max(1,G.p.hp-Math.round(s.mhp*f));hud()}
+/* 取一條尚未得知的隱祕之地線索（無可得則回傳 null） */
+function advHint(){const l=Object.keys(POI).filter(k=>!poiDone(k)&&!poiHint(k));if(!l.length)return null;
+  const id=pick(l);G.flags['hint_'+id]=1;toast('得知一處隱祕之地的線索，已記入「奇遇錄」');return POI[id]}
+/* 戰鬥：回傳 'win'|'flee'|'lose'；lose 時已處理善後（切磋則只回三成氣血，不罰不送回；spar 為字串時，以它作敗後旁白） */
+async function advFight(foe,lv,spar){
+  const r=await battle(foe,lv);
+  if(r==='lose'){if(spar){const s=stat();G.p.hp=Math.max(1,Math.round(s.mhp*.3));hud();await say('',typeof spar==='string'?spar:'對方收了招，笑道：「火候未足，再練幾年吧。」')}else await handleDefeat()}
+  return r}
+/* 線索圈：得知線索後，在大地圖與輿圖上以朱紅虛線圈出大致範圍；圈心偏離實處（依代號固定），實處必在圈內 */
+const poiOff=id=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))|0;return[((h&255)/255-.5)*30,(((h>>8)&255)/255-.5)*30]};
+/* 登記：adv(代號,名,權重,條件,圖錄說明,劇情,最低等級)  poi(代號,名,[經度,緯度],最低等級,區域,線索,圖錄說明,劇情) */
+function adv(id,n,w,when,d,run,lv){ADV[id]={id,n,w,when,d,run,lv:lv||0}}
+function poi(id,n,ll,lv,reg,hint,d,run){POI[id]={id,n,ll,lv,reg,hint,d,run,r:28,cd:0,wm:0,x:lon2x(ll[0]),y:lat2y(ll[1])}}
+async function advRun(o,kind){
+  G.busy=true;
+  try{
+    sfx('quest');banner(kind==='poi'?'隱祕之地':'奇　遇',o.n);await sleep(900);
+    const r=await o.run();
+    if(r===false){o.cd=45}                                  /* 未了（戰敗、逃走或尚未準備好）：不記錄，稍後可再來 */
+    else{if(kind==='poi')G.flags['poi_'+o.id]=1;else{G.flags['adv_'+o.id]=advN(o.id)+1}
+      if(r!==true&&(kind==='poi'||advN(o.id)===1))toast('已記入「奇遇錄」');if(typeof autosave==='function')autosave()}
+  }catch(e){console.error(e)}
+  G.busy=false;hud();
+}
+/* 每格呼叫（大地圖）：累計行路里程，觸發隨機奇遇；走近隱祕之地則觸發之 */
+function advTick(dt){
+  const p=G.p;if(!p||G.mode!=='over'||G.busy||G.inBattle)return;
+  if(ADVS.px==null){ADVS.px=p.x;ADVS.py=p.y}
+  const d=Math.min(14,dist(p.x,p.y,ADVS.px,ADVS.py));ADVS.px=p.x;ADVS.py=p.y;ADVS.cd=Math.max(0,ADVS.cd-dt);
+  for(const id in POI){const o=POI[id];if(poiDone(id))continue;
+    const dd=dist(p.x,p.y,o.x,o.y);o.wm=Math.max(0,(o.wm||0)-dt);
+    if(poiHint(id)&&o.wm<=0&&dd>=o.r&&dd<90){o.wm=40;toast('四下忽然靜得出奇，此處似有異樣……')}   /* 已得線索者，走近時提示 */
+    if(o.cd>0){o.cd-=dt;continue}
+    if(dd<o.r){if(p.lv<o.lv){o.cd=60;toast('此地氣象森然，你自覺功力尚淺，不敢深入。（約需 '+o.lv+' 級）');return}advRun(o,'poi');return}}
+  if(ADVS.cd>0||SAFE>0)return;
+  ADVS.acc+=d;if(ADVS.acc<ADVS.need)return;
+  for(const id in LOCS){const m=locXY(id);if(dist(p.x,p.y,m.x,m.y)<90)return}
+  if(WANDER.some(w=>dist(p.x,p.y,w.x,w.y)<150))return;
+  const l=Object.keys(ADV).filter(k=>k!==ADVS.last&&(!ADV[k].lv||ADV[k].lv<=p.lv)&&ADV[k].when());if(!l.length)return;
+  const ws=l.map(k=>ADV[k].w*(advN(k)?1:2));let t=Math.random()*ws.reduce((a,b)=>a+b,0),id=l[l.length-1];
+  for(let i=0;i<l.length;i++){t-=ws[i];if(t<=0){id=l[i];break}}
+  ADVS.acc=0;ADVS.need=rnd(2200,3600);ADVS.cd=40;ADVS.last=id;advRun(ADV[id],'rand');
+}
+/* 已探明的隱祕之地：大地圖上留一枚朱印 */
+function drawPoiMarks(c,vx,vy,vw,vh,t){
+  for(const id in POI){if(poiDone(id)||!poiHint(id))continue;const o=POI[id],f=poiOff(id),x=o.x+f[0],y=o.y+f[1];if(x<vx-80||x>vx+vw+80||y<vy-80||y>vy+vh+80)continue;
+    const pr=(Math.sin(t*1.6+o.y)+1)/2;
+    c.save();c.translate(x,y);
+    c.strokeStyle='rgba(244,236,214,.55)';c.lineWidth=5.5;c.beginPath();c.arc(0,0,46,0,6.3);c.stroke();                 /* 淡紙色襯底，使圈在山水上也看得清 */
+    c.setLineDash([7,5]);c.strokeStyle='rgba(168,40,34,'+(.62+pr*.3)+')';c.lineWidth=2.2;c.beginPath();c.arc(0,0,46,0,6.3);c.stroke();c.setLineDash([]);
+    c.font='bold italic 28px '+FONT_T;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4.5;c.strokeStyle='rgba(244,236,214,.95)';c.strokeText('？',0,0);c.fillStyle='rgba(150,34,28,'+(.8+pr*.2)+')';c.fillText('？',0,0);c.restore()}
+  for(const id in POI){if(!poiDone(id))continue;const o=POI[id];if(o.x<vx-60||o.x>vx+vw+60||o.y<vy-40||o.y>vy+vh+40)continue;
+    const pr=(Math.sin(t*2+o.x)+1)/2,nm=o.n.split('．').pop();
+    c.save();c.translate(o.x,o.y);c.strokeStyle='rgba(176,50,43,'+(.22+pr*.28)+')';c.lineWidth=1.5;c.beginPath();c.arc(0,0,9+pr*4,0,6.3);c.stroke();
+    c.rotate(.785);c.fillStyle='rgba(176,50,43,.92)';c.fillRect(-4,-4,8,8);c.strokeStyle='#f4ecd6';c.lineWidth=1.2;c.strokeRect(-4,-4,8,8);c.rotate(-.785);
+    c.font='italic 12px '+FONT_T;c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.92)';c.strokeText(nm,0,18);c.fillStyle='#7a2a22';c.fillText(nm,0,18);c.restore()}
+}
+function advMapMarks(c,k){
+  for(const id in POI){if(poiDone(id)||!poiHint(id))continue;const o=POI[id],f=poiOff(id),x=(o.x+f[0])*k,y=(o.y+f[1])*k;
+    c.save();c.translate(x,y);c.setLineDash([4,3]);c.strokeStyle='rgba(176,50,43,.7)';c.lineWidth=1.3;c.beginPath();c.arc(0,0,Math.max(7,46*k),0,6.3);c.stroke();c.setLineDash([]);
+    c.font='italic 13px '+FONT_B;c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.95)';c.strokeText('？',0,0);c.fillStyle='#7a2a22';c.fillText('？',0,0);c.restore()}
+  for(const id in POI){if(!poiDone(id))continue;const o=POI[id],x=o.x*k,y=o.y*k,nm=o.n.split('．').pop();
+    c.save();c.translate(x,y);c.rotate(.785);c.fillStyle='#7a2a22';c.fillRect(-3.5,-3.5,7,7);c.rotate(-.785);
+    c.font='italic 11px '+FONT_B;c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.95)';c.strokeText(nm,0,12);c.fillStyle='#7a2a22';c.fillText(nm,0,12);c.restore()}
+}
+/* 囊中「奇遇錄」頁 */
+function advBody(){
+  const ps=Object.keys(POI),as=Object.keys(ADV),pd=ps.filter(poiDone).length,ad=as.filter(k=>advN(k)>0).length,it='<div class="item" style="cursor:default"><span>';
+  let h='<h3>奇遇錄　<span class="k">隱祕之地 '+pd+'／'+ps.length+'　野外奇遇 '+ad+'／'+as.length+'</span></h3><p class="k">行走江湖，路上偶有奇遇；名山大川之間，另藏隱祕之地。茶棚說書、路人閒談，常能聽得線索。</p>';
+  h+='<h3 style="margin-top:12px">隱祕之地</h3>'+ps.map(k=>{const o=POI[k];return poiDone(k)?it+'<b>'+esc(o.n)+'</b>　<span class="k">'+esc(REG[o.reg].n)+'</span><small>'+esc(o.d)+'</small></span></div>':
+    it+'<b>？？？</b><small>'+(poiHint(k)?esc(o.hint):'尚無線索')+'</small></span></div>'}).join('');
+  h+='<h3 style="margin-top:12px">野外奇遇</h3>'+as.map(k=>{const o=ADV[k],n=advN(k);return n?it+'<b>'+esc(o.n)+'</b>　<span class="k">遇過 '+n+' 次</span><small>'+esc(o.d)+'</small></span></div>':
+    it+'<b>？？？</b><small>尚未遇見</small></span></div>'}).join('');
+  return h;
+}
+/* ===== 野外奇遇（上）：傷者、攔路、採藥、茶棚、高人、商旅、錢袋、垂釣、說書 ===== */
+/* 地形碼：1平地 2林 3山 4沙漠 5水 6雪 7道路 8高原 9草原 10河灘 */
+function advItem(id,n=1){addItem(id,n);toast('得「'+ITEMS[id].n+'」'+(n>1?'×'+n:''))}
+const advBandit=()=>({hexi:'shadao',xiyu:'shadao',saibei:'mazei',guanwai:'mazei',yanzhao:'mazei',jiangnan:'shuifei',jingchu:'shuifei'})[regionAtPx(G.p.x,G.p.y)]||'shanzei';
+Object.assign(FOES,{
+  jianke:{n:'劍客',k:'man',hp:1.1,at:1.15,xp:1.5,g:1.3,rb:'#4a5a6a',wp:'sword',hr:'bun',drop:[['huichun',.1],['jinchuang',.3]]},
+  yinshi:{n:'隱世高人',k:'man',hp:1.6,at:1.3,df:1.25,xp:2.2,g:1.6,rb:'#c8c2b0',wp:'staff',hr:'bun',drop:[['huichun',.3]]},
+  shouling:{n:'守墓人',k:'man',hp:1.8,at:1.3,df:1.3,xp:2.4,g:1.8,rb:'#3a3a40',wp:'blade',hr:'scarf',drop:[['huichun',.4]]},
+  guijiang:{n:'樓蘭亡魂',k:'man',hp:2,at:1.4,df:1.3,xp:2.8,g:2.2,rb:'#6a5a4a',wp:'blade',hr:'turban',drop:[['xuming',.4]]},
+  b_kunlun:{n:'崑崙守山神獸',k:'tiger',hp:3.2,at:1.6,df:1.5,xp:5,g:6,boss:1,rb:'#e8e6e0',drop:[['xuming',2]]}
+});
+ITEMS.yuntie={n:'隕鐵',t:'misc',p:260,d:'天外墜星所化之黑鐵，沉重異常，鑄兵或可用。'};
+
+adv('hurt','路旁傷者',3,()=>true,'道旁有人傷重倒地。救他，或有厚報；細看，須防是誘人上鉤的詭計。',async()=>{
+  const c=await ask('','道旁倚樹臥著一人，衣上血跡斑斑，氣息奄奄：「壯士……救我……」',[{t:'取金創藥為他敷治',off:!cnt('jinchuang')},'上前細看','不予理會']);
+  if(c===0){delItem('jinchuang');gain(advExp(.1),advGold(1));const h=advHint();
+    await say('傷者','他緩過氣來，連連作揖：「在下行商，遭劫匪所傷，若非壯士，已成荒野枯骨。」'+(h?'\n他想了想，又低聲道：「為謝救命之恩，告訴壯士一樁舊聞——'+h.hint+'」':'\n他從懷中摸出些許銀兩，硬塞進你手裡。'))}
+  else if(c===1){
+    if(Math.random()<.4){await say('','你方俯身，那人眼中寒光一閃，翻身暴起：「嘿，肥羊上門了！」');const r=await advFight(advBandit(),advLv(),false);if(r==='lose')return}
+    else{gain(0,advGold(.4));await say('','那人早已氣絕，是個遭劫的獵戶。你替他掩了雙目，在他身邊拾得些許銀兩，權作安葬之資。')}}
+  else await say('','你搖了搖頭，繼續趕路。身後的呻吟聲，漸漸聽不見了。');
+});
+adv('toll','山賊攔路',3,()=>true,'劫道的賊人討要買路錢：破財消災，或拔劍相向，或虛張聲勢。',async()=>{
+  const g=advGold(.7),sc=.35+G.p.lv*.01;
+  const c=await ask('','林間躍出數名漢子，橫刀攔路：「此山是我開，此樹是我栽！要打此處過，留下買路財！」',[{t:'交出 '+g+' 兩買路',off:G.p.gold<g},'拔劍迎戰','虛張聲勢，自稱是某大派弟子']);
+  if(c===0){G.p.gold-=g;hud();await say('','你破財消災。賊人掂了掂錢袋，嬉笑著散入林中。')}
+  else if(c===1||(c===2&&Math.random()>sc)){
+    if(c===2)await say('','「少來唬人！」為首的啐了一口，揮刀便砍。');
+    const r=await advFight(advBandit(),advLv(),false);if(r==='win'){gain(advExp(.05),advGold(.5));await say('','你擊退群賊，從為首者身上搜出一袋贓銀。')}}
+  else{gain(0,advGold(.3));await say('','你報出一個響噹噹的名號。賊人面面相覷，為首的乾笑道：「誤會，誤會！」丟下一袋銀子，一哄而散。')}
+});
+adv('herb','採藥老叟',2,()=>[2,3,8].includes(advT()),'山中遇採藥老人：贈他乾糧，換得靈藥；聊聊，亦有所獲。',async()=>{
+  const c=await ask('','崖畔有一老叟負簍採藥，見你路過，笑道：「後生，身上可有乾糧？老漢進山三日，腹中空空矣。」',[{t:'贈他一份乾糧',off:!cnt('ganliang')},'坐下與他閒談','拱手而過']);
+  if(c===0){delItem('ganliang');await say('老叟','老叟狼吞虎嚥，抹抹嘴道：「無以為報，這幾株草藥，後生拿去。」');advItem(Math.random()<.2?'xuming':'huichun');gain(advExp(.06),0)}
+  else if(c===1){await say('老叟','老叟打開話匣：「這是七葉一枝花，解毒；那是三七，止血……」他說得興起，竟將一生採藥心得傾囊相授。');gain(advExp(.12),0);if(Math.random()<.3)advItem('jiedu',2)}
+  else await say('','你拱手作別。老叟的歌聲在山間悠悠遠去。');
+});
+adv('tea','古道茶棚',3,()=>[1,7,9].includes(advT()),'路旁茶棚，可歇腳補養，亦可向掌櫃打聽消息。',async()=>{
+  const g=advGold(.06);
+  const c=await ask('','古道旁一座茶棚，青旗斜挑，掌櫃笑迎：「客官走累了吧？來碗粗茶，解解乏！」',[{t:'坐下歇腳，喝一碗茶（'+g+' 兩）',off:G.p.gold<g},{t:'打聽近來江湖消息（'+g+' 兩）',off:G.p.gold<g},'趕路要緊']);
+  if(c===0){G.p.gold-=g;advHeal();await say('','熱茶入喉，一身疲乏盡去。氣血與內力，皆已回復如初。')}
+  else if(c===1){G.p.gold-=g;hud();const h=advHint();gain(advExp(.04),0);
+    await say('掌櫃',h?'掌櫃壓低聲音：「客官既問，小老兒便說一樁——'+h.hint+'」':'掌櫃撓頭：「近來太平，無甚新鮮事。客官若有興致，不妨四處走走看。」')}
+  else await say('','你婉謝了掌櫃，繼續趕路。');
+});
+adv('hermit','松下高人',2,()=>[2,3,6].includes(advT()),'山中遇隱世高人，邀你切磋。勝之歷練豐厚，敗亦無妨。',async()=>{
+  const c=await ask('','松下兩位老者對弈，旁有一人負手觀棋，鬚髮皆白，目光卻亮如寒星。他忽然轉頭：「小友根骨不惡，可願與老夫過兩招？點到為止。」',['請前輩指點','在旁觀棋，不動手','婉言推辭']);
+  if(c===0){const r=await advFight('yinshi',advLv(2),true);
+    if(r==='win'){gain(advExp(.3),advGold(.6));await say('高人','老者撫鬚大笑：「後生可畏！這點心得，贈你。」');if(Math.random()<.4)advItem('huichun')}
+    else if(r==='flee')await say('','你抽身退出圈外。老者也不追，只淡淡道：「機緣不再，好自為之。」')}
+  else if(c===1){gain(advExp(.1),0);await say('','你靜觀良久，見棋局暗合劍理，進退虛實，大有所悟。')}
+  else await say('','你婉言推辭，老者也不勉強，轉頭繼續看棋。');
+},8);
+adv('caravan','迷途商旅',2,()=>[4,8,9].includes(advT()),'茫茫荒野，一名商旅乾渴難耐。贈水酒，或有厚報。',async()=>{
+  const c=await ask('','荒野之中，一名商旅牽著瘦駝，唇乾舌裂，遠遠便拱手：「壯士……可有水酒？」',[{t:'贈他一壺烈酒',off:!cnt('jiu')},'給他指明去路','無力相助，掉頭而去']);
+  if(c===0){delItem('jiu');await say('商旅','他仰頭痛飲，大喘一口氣：「活過來了！這點貨物，壯士收下，不然老夫心中不安。」');advItem(pick(['silk','tea','jade','spice','fur','qingci','kumis']));gain(advExp(.06),advGold(.6))}
+  else if(c===1){gain(advExp(.08),advGold(.2));await say('商旅','你指明了最近的水源與驛路。商旅千恩萬謝，硬塞了些盤纏給你。')}
+  else await say('','你掉頭而去，風沙很快掩去了身後的駝鈴聲。');
+});
+adv('purse','路拾錢袋',2,()=>[1,2,7,9].includes(advT()),'路上拾得沉甸甸的錢袋：等失主，或貪下它。',async()=>{
+  const c=await ask('','草叢間躺著一只沉甸甸的錢袋，四下無人。',['就地等候失主','收入囊中','置之不理']);
+  if(c===0){await say('','日影漸斜，一名老嫗氣喘吁吁尋來，見錢袋失而復得，淚流滿面：「這是老身給孫兒治病的救命錢啊！」');gain(advExp(.1),advGold(.8));await say('老嫗','她千恩萬謝，執意從錢袋裡抓出一把銀子相贈。')}
+  else if(c===1){gain(0,advGold(.5));
+    if(Math.random()<.4){await say('','你方把錢袋收好，身後忽傳來一聲暴喝：「哪來的賊子，敢動我們的錢！」幾名漢子操刀圍了上來。');const r=await advFight(advBandit(),advLv(),false);if(r==='lose')return}}
+  else await say('','你瞥了一眼，沒有停步。');
+});
+adv('fisher','溪畔垂釣',2,()=>advNear(10,2)||advNear(5,2),'溪邊老翁垂釣，竿頭無鉤。陪他坐坐，頗有所得。',async()=>{
+  const c=await ask('','溪邊柳下，一蓑衣老翁垂釣，細看那釣竿，竿頭竟無鉤。',['坐在一旁，陪他同釣','問他為何不用釣鉤','不作打擾']);
+  if(c===0){advHeal();gain(advExp(.14),0);await say('老翁','不覺日已偏西，老翁提起空竿，笑道：「釣的不是魚，是這片刻的靜。」\n你只覺心神澄明，一身疲乏盡去。');
+    if(Math.random()<.25){const h=advHint();if(h)await say('老翁','臨別時，他似是不經意地說：「說起來，'+h.hint+'」')}}
+  else if(c===1){gain(advExp(.06),0);await say('老翁','「願者上鉤。」老翁頭也不回，「可惜這年頭，願者不多。」')}
+  else await say('','你放輕腳步離開，不曾驚動水中的游魚。');
+});
+adv('story','路邊說書',3,()=>[1,7,9].includes(advT()),'路邊說書人講江湖舊聞，常夾帶隱祕之地的線索。',async()=>{
+  const g=advGold(.04);
+  const c=await ask('','樹蔭下圍著一圈人，說書的老先生一拍醒木：「列位看官！且說那江湖之中，有幾處去處，向來少有人知——」',[{t:'駐足聽書（打賞 '+g+' 兩）',off:G.p.gold<g},'站遠些聽個熱鬧','不聽，趕路']);
+  if(c===0){G.p.gold-=g;hud();const h=advHint();gain(advExp(.1),0);
+    await say('說書人',h?'老先生捋須道：「看官打賞，老朽自當獻醜。——'+h.hint+'」':'老先生講了一段熱鬧的故事，聽得你神采飛揚。')}
+  else if(c===1){gain(advExp(.04),0);await say('','你站在人群外圍，聽了半段舊事。')}
+  else await say('','你搖頭離去，醒木聲漸遠。');
+});
+/* ===== 野外奇遇（下）：舞劍、挑戰、山洞、荒廟、落難、書生出謎、流星 ===== */
+adv('swordsman','山崗舞劍',2,()=>true,'遠見有人舞劍，劍光如練。駐足觀摩，或上前請教，皆有所得。',async()=>{
+  const c=await ask('','遠處山崗，一人迎風舞劍，劍光如練，竟不聞破空之聲。',['駐足觀摩','上前請教','悄然離去']);
+  if(c===0){gain(advExp(.12),0);await say('','你凝神細看，那劍路看似隨意，實則暗藏章法。待他收劍，你只覺胸中塊壘一空。')}
+  else if(c===1){await say('劍客','那人收劍而立，打量你片刻：「也好，許久未有人陪我走兩招了。」');
+    const r=await advFight('jianke',advLv(),true);if(r==='win'){gain(advExp(.2),advGold(.4));await say('劍客','他歸劍入鞘，拱手道：「好劍法！後會有期。」');if(Math.random()<.15)advItem('huichun')}}
+  else await say('','你悄然退開，不願擾了這份劍意。');
+});
+adv('duelist','少年挑戰',2,()=>true,'有青年劍客攔路約戰。勝之得賞，敗亦無妨。',async()=>{
+  const c=await ask('','一名青年按劍而來，擋在路中：「閣下行走江湖，想必身手不凡。在下不才，願領教高招！」',['欣然應戰','說自己只是路過，婉拒']);
+  if(c===0){const r=await advFight('jianke',advLv(1),true);if(r==='win'){gain(advExp(.18),advGold(.5));await say('青年','他拱手服氣：「在下輸得心服口服！這點薄禮，權作切磋之謝。」')}}
+  else await say('青年','他悻悻退到路邊：「也罷，後會有期。」');
+},5);
+adv('cave','崖下山洞',2,()=>[2,3,6,8].includes(advT()),'風雨欲來，崖下有洞可避；洞中或有機緣，亦或有猛獸。',async()=>{
+  const c=await ask('','天色驟變，烏雲壓頂，山雨欲來。崖下恰有一洞，黑黝黝不見底。',['入洞避雨','冒雨趕路']);
+  if(c===0){const x=Math.random();
+    if(x<.35){await say('','你剛摸進洞內，便聽得一聲低吼。黑暗中，一雙幽綠的眼睛亮了起來。');const r=await advFight(pick(['heixiong','lang']),advLv(),false);if(r==='win'){gain(0,advGold(.3));await say('','你殺退野獸，在洞裡喘息半晌，直到雨過天晴。')}}
+    else if(x<.7){await say('','洞深處乾燥避風，角落裡竟有前人遺下的行囊，雖已蒙塵，內中尚有藥丸與碎銀。');advItem('huichun');gain(0,advGold(.5))}
+    else{await say('','洞壁上，隱約刻著幾行字，似是前人留下的練功心得。你就著火光細讀，頗有所得。');gain(advExp(.12),0)}}
+  else{advHurt(.1);gain(advExp(.04),0);await say('','你頂著風雨前行，渾身濕透，氣血略損；然於風雨之中行走，倒磨練了心志。')}
+});
+adv('temple','荒廟殘燈',2,()=>[1,2,9].includes(advT()),'荒廟中有燈火人影，可能是落魄老僧，也可能是賊人的巢穴。',async()=>{
+  const c=await ask('','暮色蒼茫，路旁一座荒廟，殘垣斷壁，廟中卻有微光閃動，隱約有人影晃動。',['推門而入','繞道而行']);
+  if(c===0){
+    if(Math.random()<.5){await say('老僧','廟中只有一位老僧，守著一盞殘燈。他合十道：「施主遠來辛苦，老衲無以待客，只有一段經文相贈。」');gain(advExp(.14),0);advHeal()}
+    else{await say('','門剛推開，數柄鋼刀便架到了頸邊：「好哇，竟敢闖咱們的窩！」');const r=await advFight(advBandit(),advLv(),false);if(r==='win'){gain(0,advGold(.7));await say('','你擊退賊人，在供桌下翻出他們藏的贓銀。')}}}
+  else await say('','你繞過荒廟，遠處的燈火在暮色裡閃爍了一下，便熄了。');
+});
+adv('stranded','落難行人',3,()=>[4,6].includes(advT()),'風雪或黃沙之中，有行人倒臥。施以烈酒，或背他一程。',async()=>{
+  const sn=advT()===6,w=sn?'風雪漫天，雪窩裡倒著一個行人，眉睫掛霜，氣若游絲。':'黃沙漫天，沙丘背風處倒著一個行人，唇裂如焦土，氣若游絲。';
+  const c=await ask('',w,[{t:'灌他一口烈酒',off:!cnt('jiu')},'背他走出險地','自身難保，只能離開']);
+  if(c===0){delItem('jiu');await say('行人','他咳了幾聲，悠悠醒轉：「謝……謝恩公。」他從行囊中取出一物相贈。');advItem(pick(sn?['fur','ginseng','cordyceps']:['grape','jade','kumis']));gain(advExp(.1),0)}
+  else if(c===1){advHurt(.2);gain(advExp(.18),advGold(.5));await say('','你背著他跋涉半日，終於走出險地。他的族人迎上來，千恩萬謝。你自己也累得夠嗆。')}
+  else await say('','你咬牙轉身，'+(sn?'風雪':'風沙')+'迅速掩去了來時的腳印。');
+});
+const RIDDLES=[
+ ['天下至柔，馳騁天下之至堅，無有入無間。此為何物？',['水','風','雲'],0],
+ ['江湖之中，何物最貴？',['銀兩','信義','武功'],1],
+ ['不戰而使敵人俯首，是為兵法之何境？',['以少勝多','不戰而屈人之兵','出奇制勝'],1],
+ ['劍有雙刃，既可傷人，亦可傷己。君子用劍，當以何為鞘？',['仁心','財勢','權謀'],0],
+ ['無形無影，傷人於千里之外，不用刀劍，不見血痕。此為何物？',['暗器','流言','毒藥'],1],
+ ['「三人行，必有我師焉」，語出何書？',['論語','道德經','孫子兵法'],0]
+];
+adv('riddle','書生出謎',2,()=>true,'路遇書生出謎，猜中有賞。',async()=>{
+  const q=pick(RIDDLES),o=q[1].map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
+  const c=await ask('書生','路旁石上坐著一位青衫書生，見你走近，合扇笑道：「在下得閒，出一謎請兄台一猜，猜中有賞。」\n\n「'+q[0]+'」',[...o.map(x=>x.t),'不猜了']);
+  if(c<o.length&&o[c].i===q[2]){gain(advExp(.1),advGold(.8));advItem('huanling');await say('書生','書生擊掌大笑：「兄台高才！」從袖中取出丹藥一枚與銀兩相贈。')}
+  else if(c<o.length)await say('書生','書生搖扇嘆道：「可惜，可惜。答案是「'+q[1][q[2]]+'」。」');
+  else await say('書生','書生笑道：「無妨，無妨。」');
+});
+adv('meteor','流星墜野',1,()=>true,'流星墜於遠山，循光而往，或可得隕鐵。',async()=>{
+  const c=await ask('','夜幕初垂，天際忽有一道流光劃過，轟然墜於遠處山坳，火光映紅了半邊天。',['循光前往查看','不去，天象莫測']);
+  if(c===0){
+    if(Math.random()<.65){advItem('yuntie');gain(advExp(.08),0);await say('','山坳裡一片焦土，正中嵌著一塊烏黑沉重的石頭，觸手猶溫。你小心取出，隱隱覺得這不是尋常之物。')}
+    else{gain(advExp(.05),0);await say('','你尋了半晌，只見一片焦土與裂開的碎石。想來流星已燃盡，無物可取。')}}
+  else await say('','你望著餘光散盡，心中暗想：天道無常。');
+});
+/* ===== 隱祕之地（上）：新武功、密籍、神兵、敵人，及五處——思過崖、終南古墓、桃源洞天、黃山劍塚、蓬萊海市 =====
+   座標皆經 tpoi_chk.js 驗證：陸地、走得到、不在城鎮與官道旁。每處一次性，探明後記 poi_<代號>，輿圖留朱印。
+   劇情函式回傳 false＝未了（戰敗、退縮、答錯），不記錄，稍後可再來。 */
+Object.assign(SKILLS,{
+  wuzhao:{n:'無招劍意',sc:'隱世',c:32,m:4.1,e:'',k:0,d:'無招勝有招，劍隨心走。唯攻不守，單擊威力冠絕諸般劍法。'},
+  hanyu:{n:'寒玉訣',sc:'古墓',c:22,m:2.5,e:'guard',k:.65,d:'引寒玉之氣周行全身，出招兼護體，兩回合內所受傷害減六成五。'},
+  daoyin:{n:'桃源導引',sc:'隱世',c:20,m:0,e:'heal',k:.5,d:'桃源古法吐納導引，回復五成氣血。'},
+  feixian:{n:'天外飛仙',sc:'隱世',c:28,m:1.1,e:'multi',k:5,d:'劍光五轉，如仙人自天外而來，連刺五劍。'},
+  qinyin:{n:'清商琴音',sc:'隱世',c:18,m:1.7,e:'stun',k:.7,d:'琴音亂人心神，敵人多被震得頭昏眼花。'},
+  pozhen:{n:'破陣刀法',sc:'塞北',c:26,m:3.2,e:'stun',k:.45,d:'自沙場千軍萬馬中悟出的刀法，一往無前，有機會震暈敵人。'}
+});
+[['m_wuzhao','《無名劍訣》','wuzhao',12,'思過崖洞中前輩所遺之帛書，寥寥數頁，字字入骨。'],
+ ['m_hanyu','《寒玉心經》','hanyu',11,'終南古墓寒玉床上的絹書，字跡凝霜，入手冰涼。'],
+ ['m_daoyin','《桃源導引訣》','daoyin',9,'桃源洞天長者所授，相傳是避秦之人傳下的養生古法。'],
+ ['m_feixian','《天外飛仙訣》','feixian',15,'蓬萊海市中仙人所授劍訣，一字一劍。'],
+ ['m_qinyin','《清商琴譜》','qinyin',11,'青城幽谷盲琴師所贈，譜中音律暗合武學之理。'],
+ ['m_pozhen','《將軍遺策》','pozhen',13,'塞北將軍冢中遺下之兵書與刀訣，紙頁上血跡斑斑。']
+].forEach(m=>{ITEMS[m[0]]={n:m[1],t:'manual',sk:m[2],lv:m[3],p:0,d:m[4]+'（可研讀，習得「'+SKILLS[m[2]].n+'」，需 '+m[3]+' 級）'}});
+Object.assign(ITEMS,{
+  wufeng:{n:'無鋒重劍',t:'wpn',p:3200,atk:34,spd:-3,d:'黃山劍塚遺劍。黝黑無鋒，重逾百斤，大巧不工。攻擊極高，出手略遲。'},
+  duanshui:{n:'斷水長劍',t:'wpn',p:3000,atk:30,spd:1,d:'黃山劍塚遺劍。青光如水，劍脊微彎，水潑不入。攻擊高，攻守從容。'},
+  liuyun:{n:'流雲輕劍',t:'wpn',p:2800,atk:26,spd:5,d:'黃山劍塚遺劍。薄如柳葉，輕若無物。攻擊不低，身法大增。'},
+  jinsi:{n:'金絲軟甲',t:'arm',p:3400,df:15,hp:60,spd:1,d:'崑崙墟所得之上古軟甲，金絲織就，刀劍難傷，輕若無物。'}
+});
+Object.assign(FOES,{
+  jianying:{n:'前輩劍影',k:'man',hp:1.7,at:1.3,df:1.2,xp:2.2,g:.5,rb:'#9aa4b0',wp:'sword',hr:'bun',drop:[]},
+  yinbing:{n:'無名將軍',k:'man',hp:1.9,at:1.35,df:1.3,xp:2.6,g:2,rb:'#4a4a42',wp:'blade',hr:'scarf',drop:[['xuming',.4]]}
+});
+/* 加屬性點（隱祕之地獨有的永久獎勵）；取得神兵寶甲，若優於身上者即自動換上 */
+function poiPts(n){G.p.pts=(G.p.pts|0)+n;toast('悟道，屬性點 +'+n);hud()}
+function poiGear(id){advItem(id);const it=ITEMS[id],cur=ITEMS[it.t==='wpn'?G.p.wpn:G.p.arm]||{};if(it.t==='wpn'?it.atk>(cur.atk||0):(it.df||0)>(cur.df||0))useItem(id)}
+
+poi('siguo','思過崖．無名洞',[109.45,33.3],8,'guanzhong',
+ '華山西南的深山裡，有一處思過崖，崖下洞窟幽深。傳說昔年有位劍術通神的前輩，在洞中面壁終老，石壁上劍痕縱橫，至今未滅。',
+ '華山西南崖下的石洞，四壁劍痕縱橫。勝過前輩的一縷劍影，得《無名劍訣》，並悟得屬性點二。',
+ async()=>{
+  await say('','崖壁陡立如削，崖下一個黑黝黝的洞口，洞外青苔斑駁。你循著依稀的足跡摸進洞中，只見四壁刻滿劍痕，深深淺淺，縱橫交錯，竟似有人在此推演了一輩子。');
+  await say('','洞底石床上坐著一具枯骨，身側橫著一柄斷劍，膝頭平放一冊薄薄的帛書。帛上寫著八個字：「劍招有盡，劍意無窮。」');
+  const c=await ask('','你尚未伸手，滿洞劍痕忽然隱隱生出寒光，劍氣暗湧，似是前輩餘意未散。',['拱手行禮，坦然取書','先於劍痕前靜坐，參悟壁上劍意','不敢驚擾，退出洞去']);
+  if(c===2){await say('','你長揖一禮，退出洞外。山風獵獵，似有劍鳴相送。');return false}
+  if(c===1){gain(advExp(.2),0);await say('','你盤膝靜坐，將壁上劍痕一道道看過去，只覺天地之間，處處是劍。不知過了多久，才驚覺日已西斜。')}
+  await say('','你指尖剛觸到帛書，石壁中一道淡淡的劍影倏然躍出，劍尖直指眉心。——這是前輩的餘意，要試你一試！');
+  const r=await advFight('jianying',advLv(1),'劍影在你面前頓住，緩緩散入石壁。帛書依舊靜靜躺在枯骨膝頭，似在等你下次再來。');
+  if(r!=='win')return false;
+  await say('','劍影在你胸前三寸處停住，化作一縷青煙，散入石壁。你再拜一禮，取了帛書。封面空無一字，翻開來，每頁只有一句話。');
+  advItem('m_wuzhao');poiPts(2);gain(advExp(.5),advGold(1));
+  await say('','你反覆讀了數遍，漸覺其意：所謂「無招」，並非不會，而是萬招歸一。（《無名劍訣》已入行囊，達 12 級方可研讀。）');
+ });
+
+poi('zhongnan','終南．古墓',[106.3,33.8],9,'guanzhong',
+ '長安西南的秦嶺深處，據說藏著一座無名古墓，墓門以巨石封閉，世代有人看守。墓中埋的是一位絕世女俠，還有一部寒氣逼人的奇功。',
+ '秦嶺深處的無名古墓。勝過守墓老人，於寒玉床上得《寒玉心經》。',
+ async()=>{
+  await say('','秦嶺深處，一座藤蔓纏身的石丘前，立著半人高的無字碑。碑後隱約可見一道石門，門縫裡絲絲滲出寒氣，在山中竟凝成白霧。');
+  const c=await ask('','石門前坐著一位披蓑戴笠的老者，似是等候已久。他抬眼看你，聲音沙啞：「此處是安息之地，閒人免進。」',['說明來意，願以誠敬之心拜謁','不由分說，硬闖石門','轉身離去']);
+  if(c===2)return false;
+  if(c===0)await say('老者','老者沉默良久，緩緩起身：「也罷。我守了三十年，你是頭一個肯說『拜謁』二字的人。可規矩不能廢——勝得了老朽手中這根鐵杖，方可入內。」');
+  else await say('老者','「年輕人，火氣倒是不小！」老者霍然起身，抄起身側的鐵杖，「那便先問問老朽手裡這根杖！」');
+  const r=await advFight('shouling',advLv(1),'老者收杖而立，搖頭道：「功力未到，回去再練吧。」');
+  if(r!=='win')return false;
+  await say('老者','老者拄杖喘息，苦笑一聲：「老朽輸了。三十年了，終於有人……」他側身讓開，石門在機括聲中緩緩開啟。');
+  await say('','墓室簡素，只有一張通體寒玉的石床，床上平放著一卷薄絹，絹角結著霜花。玉床旁的石壁上，刻著四個小字：「情深不壽」。');
+  advItem('m_hanyu');gain(advExp(.5),advGold(1));
+  if(c===0){advItem('huanling',3);await say('老者','臨別，老者從懷中摸出三枚丹丸：「這是墓主人當年留下的還靈丹，放著也是放著。你有誠敬之心，拿去吧。」')}
+  await say('','你取了絹書，向玉床深深一拜，退出墓室。回頭望去，石門已悄然合攏，彷彿從未開啟。（《寒玉心經》已入行囊，達 11 級方可研讀。）');
+ });
+
+poi('taoyuan','桃源洞天',[111.3,28.8],6,'jingchu',
+ '荊楚之南的深山裡，傳說有條溪水，兩岸桃花夾岸，四季不謝。順溪而上有一處洞天，住在裡頭的人不知秦漢，更不知外頭的世道。',
+ '山溪盡頭的桃源洞天，世外之民。飲桃花釀，屬性點 +3，並得《桃源導引訣》。',
+ async()=>{
+  await say('','山中一條清溪，兩岸桃花夾道，落英繽紛，連空氣裡都浮著甜香。你順溪而行，不覺走了許久，眼前山壁忽然裂開一道石縫，僅容一人側身而入。');
+  await say('','穿過石縫，豁然開朗：阡陌交通，雞犬相聞，屋舍儼然，良田美池。田間老少往來耕作，見了你，竟都笑著招手，全無戒備。');
+  const c=await ask('長者','一位白髮長者笑吟吟迎上來：「客從何處來？今夕是何年？」',['答：「不知秦漢，只問桃花」','答：「江湖多事，外頭正亂」','答：「路過而已，討碗水喝」']);
+  await say('長者',['長者撫掌大笑：「好，好！是個通透人。」','長者微微一嘆：「外頭越亂，此處越要靜。客人既來，便是緣分。」','長者笑道：「水有的是，酒也有。客人請。」'][c]);
+  advHeal();
+  await say('','長者引你入屋，取出一壇桃花釀，酒色淡紅，香氣撲鼻。你飲下一盞，只覺一股暖流自丹田升起，周身經脈彷彿被洗滌了一遍。');
+  poiPts(3);
+  await say('長者','長者又取出一冊舊書相贈：「這是先祖避秦入山時帶來的導引之術，在此傳了百代，卻無外人來學。客人帶出去吧，總比爛在這裡好。」');
+  advItem('m_daoyin');gain(advExp(.4),0);
+  await say('','你在洞天中盤桓一日，辭別時回頭再望，桃花深處炊煙裊裊。（《桃源導引訣》已入行囊，達 9 級方可研讀。）');
+ });
+
+poi('huangshan','黃山．劍塚',[118.25,30.2],10,'jiangnan',
+ '黃山雲海之下藏著一座劍塚，歷代劍客身後遺劍，多半埋於此處。有人說，那裡的劍，夜夜自鳴。',
+ '黃山雲海下的劍塚，劍氣森然。經守塚老人一試，自三柄名劍中取走其一。',
+ async()=>{
+  await say('','黃山深處，雲海翻湧。一處山坳裡，數百柄長劍倒插於亂石之間，銹跡斑斑，風過處竟齊聲嗡鳴，宛如龍吟。這便是傳說中的劍塚。');
+  await say('守塚老人','塚前茅屋中走出一位獨臂老人，打量你片刻：「劍塚三百年，來取劍的人不少，真能帶走的，寥寥無幾。小友想要劍，先過老朽這一關。」');
+  const r=await advFight('yinshi',advLv(2),'老人收劍入鞘，搖頭嘆道：「還差些火候。待你功成之日，再來取劍。」');
+  if(r!=='win')return false;
+  await say('守塚老人','老人撫須大笑：「好！好！三百年來，劍塚終於又有主人了。」他指向亂石中三柄劍：「那邊三柄，各有性情，只許取一。」');
+  const c=await ask('','三柄劍，只能取其一：',['無鋒重劍——黝黑無刃，重逾百斤。攻擊極高（+34），出手略遲（身法 −3）','斷水長劍——青光如水，水潑不入。攻擊高（+30），身法 +1','流雲輕劍——薄如柳葉，輕若無物。攻擊不低（+26），身法 +5']);
+  poiGear(['wufeng','duanshui','liuyun'][c]);gain(advExp(.5),advGold(1));
+  await say('守塚老人','老人目送你背劍遠去，喃喃道：「劍有靈，擇主而事。願它隨你，行俠仗義，莫墜了劍塚的名頭。」');
+ });
+
+const SIXUN=[
+ ['汝手握長劍，何時最險？',['強敵環伺之時','自以為天下無敵之時','身負重傷之時'],1,'仙人頷首：「自滿者，劍未出而先敗。」'],
+ ['劍之極致為何？',['快如閃電','重若山嶽','人劍合一，渾然忘劍'],2,'仙人輕撫雲袖：「劍在手，不如劍在心。」'],
+ ['同道落難，而你自身亦難保，當如何？',['明哲保身，袖手旁觀','盡力相救，成敗不計','待自身無恙後再說'],1,'仙人微笑：「仗劍者，不可無俠氣。」'],
+ ['你苦練多年，終於勝過宿敵，他跪地求饒，當如何？',['趁勢取其性命，永絕後患','收劍入鞘，饒他一命','廢其武功，令他無法再戰'],1,'仙人嘆道：「劍為殺而生，卻要為不殺而用。」'],
+ ['何者為劍客最大的對手？',['天下群雄','自己的心魔','手中的劍'],1,'仙人緩緩道：「勝人者有力，自勝者強。」']
+];
+poi('penglai','蓬萊．海市',[120.8,37.15],10,'qilu',
+ '登州海濱，每逢春夏之交的清晨，海上偶現樓閣仙山，人稱「海市」。有人說，那並非幻象，而是仙人設下的一場考驗。',
+ '登州海濱的海市蜃樓。答仙人三問，得《天外飛仙訣》與南海珍珠。',
+ async()=>{
+  await say('','海風帶著潮氣撲面而來。晨霧瀰漫的海面上，忽然浮起一座巍峨的仙山，亭台樓閣，雲霧繚繞，隱隱有鶴影翩躚，竟似真有其物。');
+  await say('','你屏息凝望，只覺身子輕飄飄的，不知何時，竟已踏上一條由雲霧鋪成的石階，一步步走向那座仙山。山門前，一位白衣人負手而立。');
+  await say('仙人','白衣人轉過身來，面目看不真切，聲音卻清晰如在耳畔：「有緣之人，既來之，便答我三問。答得好，有一樁機緣相贈；答不好，也無妨，只是這海市，便要散了。」');
+  const qs=SIXUN.slice().sort(()=>Math.random()-.5).slice(0,3);let ok=0;
+  for(const q of qs){
+    const o=q[1].map((t,i)=>({t,i})).sort(()=>Math.random()-.5),c=await ask('仙人',q[0],o.map(x=>x.t));
+    if(o[c].i===q[2]){ok++;await say('仙人',q[3])}else await say('仙人','仙人搖了搖頭，不置可否。')}
+  if(ok<2){await say('仙人','「緣分未到。」白衣人拂袖而去，仙山樓閣隨風消散，海面上只剩一片茫茫白霧。');return false}
+  await say('仙人','白衣人頷首：「你的答案，合我心意。這部劍訣，是我當年自海上悟得，今日贈予有緣人。」');
+  advItem('m_feixian');advItem('pearl',2);gain(advExp(.5),advGold(1));
+  if(ok===3){advItem('xuming',2);await say('仙人','「三問皆中，難得。」他袖袍一拂，又添兩枚丹藥：「此為續命之用，好生收著。」')}
+  await say('','你接過劍訣，只覺手中一輕，抬頭再看，雲階、仙山、白衣人，俱已化為晨霧。腳下，不過是海邊一塊潮濕的礁石。（《天外飛仙訣》已入行囊，達 15 級方可研讀。）');
+ });
+/* ===== 隱祕之地（下）：青城幽谷、樓蘭遺城、崑崙墟、塞北將軍冢 ===== */
+poi('qingcheng','青城．幽谷',[102.75,31.75],8,'bashu',
+ '成都西北的深山中，有一處幽谷，人跡罕至。夜深時常聞琴聲裊裊，循聲而去，卻總尋不見撫琴之人。',
+ '成都西北的深山幽谷。聽盲琴師撫琴一曲，得《清商琴譜》。',
+ async()=>{
+  await say('','山徑漸幽，竹影森森。忽聞泠泠琴聲自谷底飄來，如清泉漱石，如松風過澗。你循聲而下，只見竹屋之前，一位雙目蒙著白紗的老者，正端坐撫琴。');
+  await say('琴師','他並不回頭：「客人來了。琴音不欺人，聽腳步便知，客人身懷武藝，心卻靜得很。老朽閒來無事，為客人彈一曲，客人想聽哪一曲？」');
+  const c=await ask('琴師','「高山流水，廣陵散，梅花三弄，隨客人點。」',['《高山流水》','《廣陵散》','《梅花三弄》']);
+  await say('',['琴聲一起，你彷彿登上萬仞高峰，又順流直下千里江河。心胸為之一闊，連傷處也不覺疼了。',
+    '琴聲忽轉淒厲，如金戈鐵馬，如刀光劍影。一曲終了，你竟覺掌心滿是冷汗。琴師長嘆：「此曲殺氣太重，聽多了傷身。」',
+    '琴聲清冷孤高，三疊三弄，如寒梅傲雪，暗香浮動。你聽得入神，彷彿忘了身在何處。'][c]);
+  advHeal();gain(advExp(.3),0);
+  await say('琴師','一曲終了，老者摸索著從琴案下取出一卷舊譜：「老朽眼盲，守著這些曲子也沒什麼用。客人聽得懂琴，便帶去吧。琴音可以悅耳，也可以亂人心神，全看彈的人。」');
+  advItem('m_qinyin');advItem('huanling',2);gain(0,advGold(.5));
+  await say('','你向老者長揖致謝，轉身離去。走出十餘步，那琴聲又在身後響起，只是這一次，曲中似乎多了一點笑意。（《清商琴譜》已入行囊，達 11 級方可研讀。）');
+ });
+
+poi('loulan','樓蘭．遺城',[89.35,40.7],12,'xiyu',
+ '塔克拉瑪干的黃沙深處，埋著一座消失千年的古城——樓蘭。有人說，風起時沙丘間會顯出城郭，城中亡魂徘徊，守著無人敢取的珍寶。',
+ '黃沙下的樓蘭古城。連敗兩道亡魂，取得王宮寶庫中的珍寶。',
+ async()=>{
+  await say('','黃沙漫漫，風蝕出的土丘之間，半截殘垣斷壁露出沙面——正是消失千年的樓蘭古城。城中死寂，唯有風穿過空洞的城門，嗚嗚如泣。');
+  await say('','你沿殘破的街道前行，沙下隱約露出陶罐、銅錢與白骨。行至王宮遺址，四下陰風驟起，沙塵裡浮現出甲冑殘破的身影。');
+  await say('樓蘭亡魂','「擅闖王城者……死……」');
+  const msg='你被亡魂逼得連連後退，只得暫且撤出王城。';
+  let r=await advFight('guijiang',advLv(0),msg);if(r!=='win')return false;
+  await say('','第一道亡魂化作飛沙散去，可沙中又浮出一道身影，更加魁梧，手中彎刀寒光閃爍。');
+  r=await advFight('guijiang',advLv(2),msg);if(r!=='win')return false;
+  await say('','兩道亡魂相繼消散，王宮的地面忽然下陷，露出一道石階。階下石室金光燦爛：金器、玉璧、絲綢、琉璃，堆積如山。');
+  const c=await ask('','珍寶不計其數，但你只能帶走隨身攜得動的：',['盡取金銀，能拿多少拿多少','專挑玉器、絲綢與古藥，貴重而輕便','取下嵌在王座上的黑色奇石']);
+  if(c===0){gain(0,advGold(9));await say('','你把腰間褡褳塞得鼓鼓囊囊，踉蹌著爬出石階。')}
+  else if(c===1){advItem('jade',3);advItem('silk',2);advItem('xuming',2);await say('','你挑了最輕巧值錢的幾樣，仔細包好。')}
+  else{advItem('yuntie',3);await say('','那石頭烏黑沉重，觸手冰涼，絕非尋常之物。你費力撬下三塊，心中隱隱覺得，這比滿屋金銀更值得。')}
+  gain(advExp(.5),0);
+  await say('','你背著珍寶退出古城。回頭一望，風沙正漫過殘垣，將那座王宮重新掩入黃沙。');
+ });
+
+poi('kunlun','崑崙墟',[84.3,36.8],14,'xiyu',
+ '萬山之祖崑崙，雪峰深處有一處無人敢近的「崑崙墟」。傳說有神獸守山，山中藏著上古遺下的寶物。',
+ '崑崙雪嶺深處的崑崙墟。降伏守山神獸，得金絲軟甲、隕鐵，並悟得屬性點二。',
+ async()=>{
+  await say('','風雪撲面，萬仞冰峰直插雲霄。你踏著齊膝的積雪，在冰川與裂谷之間艱難前行，終於望見一處被雲霧環繞的山谷——傳說中的崑崙墟。');
+  await say('','谷底冰台之上，盤踞著一頭通體雪白的巨獸，虎首鹿角，雙目如電。它緩緩起身，喉間發出悶雷般的低吼——是守山神獸！');
+  const c=await ask('','神獸擋住了去路，雙眼死死盯著你：',['拔劍迎戰','不敢驚動，後退離開']);
+  if(c===1){await say('','你一步步退出山谷。神獸並未追趕，只是目送你離去。');return false}
+  const r=await advFight('b_kunlun',advLv(1),'神獸一掌將你震退數丈，卻並未追擊，只是冷冷地看著你。你自知不敵，退出山谷。');
+  if(r!=='win')return false;
+  await say('','神獸哀鳴一聲，倒在冰台之上，身軀緩緩化作一團白霧，散入風雪之中。冰台之下，露出一道石縫，縫中隱隱透出金光。');
+  await say('','你撬開石縫，裡面是一間小小的冰室，一件軟甲靜靜懸在冰架上，通體金絲織就，光華流轉；架旁還堆著幾塊烏黑沉重的石頭。');
+  poiGear('jinsi');advItem('yuntie',2);poiPts(2);gain(advExp(.6),advGold(2));
+  await say('','你取下軟甲，只覺輕若無物，寒意盡去。此物歷經萬年，竟毫無銹蝕，想來必是上古異寶。');
+ });
+
+poi('jiangjun','塞北．將軍冢',[112.7,43.3],10,'saibei',
+ '塞北草原深處有一座無名的巨冢，相傳是前朝一位百戰名將長眠之地。風起時，冢上常傳出金鼓之聲，似有千軍萬馬在地下操練。',
+ '草原深處的將軍冢。與冢中將軍一戰，得《將軍遺策》，悟破陣刀法。',
+ async()=>{
+  await say('','天蒼蒼，野茫茫。風吹草低處，一座山丘似的巨冢孤伶伶立在草原中央，冢前插著一桿殘破的大旗，旗面已看不出字跡，卻仍在風中獵獵作響。');
+  await say('','你走近冢前，忽聞地底傳來隱隱的金鼓之聲，沉悶如雷。腳下的草葉無風自動，一隊隊鐵甲殘影自冢中浮現，列成陣勢，靜靜對著你。');
+  const c=await ask('','陣前一員鐵甲將領橫刀而立，面目模糊，只有一雙眼睛亮如寒星。他以刀拄地，似在等你開口。',['抱拳道：「晚輩慕將軍威名，特來拜謁」','拔刀亮劍，請他賜教','悄然退去']);
+  if(c===2)return false;
+  await say('將軍',c===0?'鐵甲將領沉聲道：「百年了，終有後生來看老夫。好，讓老夫看看你的刀法，配不配得上這份敬意。」':'鐵甲將領大笑：「痛快！老夫埋骨此地百年，等的就是這一戰！」');
+  const r=await advFight('yinbing',advLv(2),'鐵甲將領收刀而立，搖頭道：「刀法尚欠火候，百戰之後再來。」殘影隨他隱入冢中。');
+  if(r!=='win')return false;
+  await say('將軍','將領拄刀而立，身形漸漸淡去：「好刀法！這部兵書與刀訣，是老夫一生所學，今日傳你。他日若上沙場，莫忘了，刀下留人。」');
+  advItem('m_pozhen');advItem('xuming',2);gain(advExp(.5),advGold(3));
+  await say('','金鼓聲遠去，大旗無風而落。冢前草地上，靜靜躺著一個舊布包。（《將軍遺策》已入行囊，達 13 級方可研讀。）');
+ });
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
 function snapshot(){
