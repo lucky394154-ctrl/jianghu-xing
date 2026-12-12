@@ -125,8 +125,19 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
 #t-snd{align-self:flex-start;font-size:15px;padding:.3em .9em;min-height:36px}
 .snd-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
 .snd-row input[type=range]{flex:1;min-width:120px;accent-color:var(--seal)}
+/* 入門指引（1.7）：場上提示列、閃動提示、選單內提示框、戰鬥紀錄提示 */
+#tutbar{position:absolute;left:198px;right:170px;top:10px;z-index:6;pointer-events:none;background:var(--panel);border:1.5px solid var(--ink);border-left:5px solid var(--gold);padding:6px 10px;font-size:14.5px;line-height:1.55;color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.22)}
+#tutbar b{font-family:var(--f-title);font-weight:400;color:var(--gold);letter-spacing:.08em;margin-right:.4em}
+.tuthl{outline:3px solid var(--gold);outline-offset:1px;animation:tuthl 1.1s ease-in-out infinite}
+@keyframes tuthl{0%,100%{box-shadow:0 0 0 0 rgba(217,166,43,0)}50%{box-shadow:0 0 0 7px rgba(217,166,43,.5)}}
+.tuttip{margin:8px 0 10px;padding:7px 10px;border:1.5px dashed var(--gold);background:rgba(217,166,43,.13);font-size:14.5px;line-height:1.6}
+.tuttip b{color:var(--gold)}
+#b-log .tutl{color:var(--gold);font-weight:700}
+.gd h4{font-family:var(--f-title);font-weight:400;font-size:19px;letter-spacing:.1em;color:var(--seal);margin:14px 0 4px;border-bottom:1px solid var(--ink3);padding-bottom:2px}
+.gd p,.gd li{font-size:15px;line-height:1.7}.gd ul{margin:2px 0 4px;padding-left:1.3em}.gd li{margin:2px 0}.gd .kb{display:inline-block;min-width:1.5em;text-align:center;padding:0 .35em;border:1px solid var(--ink3);border-radius:2px;font-size:13px;line-height:1.45;background:var(--paper2)}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}#b-ui{grid-template-columns:1fr}#b-log{height:76px}
- #hud-l{width:150px;padding:6px 9px}#h-where{display:none}#h-quest{top:104px;max-width:160px}#t-h h1{font-size:clamp(56px,20vw,100px)}}
+ #hud-l{width:150px;padding:6px 9px}#h-where{display:none}#h-quest{top:104px;max-width:160px}#t-h h1{font-size:clamp(56px,20vw,100px)}
+ #tutbar{left:10px;right:10px;top:auto;bottom:190px}}
 @media (prefers-reduced-motion:reduce){#banner.show,.tt{animation-duration:.01s}}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></svg>
@@ -143,6 +154,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
   <button id="b-snd" class="btn" aria-label="音樂開關">樂</button>
  </div>
  <div id="banner"></div>
+ <div id="tutbar" hidden><b>〔入門〕</b><span id="tut-s"></span></div>
  <div id="hint" hidden></div>
  <div id="touch" hidden><div id="joy"><div id="knob"></div></div><button id="b-run" class="btn" aria-label="輕功" hidden>輕</button><button id="b-act" class="btn seal" aria-label="互動">問</button></div>
  <div id="dlg" class="panel" hidden><div id="d-name"></div><div id="d-text"></div><div id="d-ch"></div><span id="d-more">▼</span></div>
@@ -160,7 +172,8 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
   <div id="t-box">
    <div id="t-h"><h1>江湖行</h1><p>神州武林錄</p></div>
    <div id="t-menu">
-    <button id="t-new" class="btn seal">新入江湖</button>
+    <button id="t-tut" class="btn">入門指引</button>
+    <button id="t-new" class="btn">新入江湖</button>
     <button id="t-cont" class="btn" hidden>續前緣</button>
     <button id="t-code" class="btn">存檔碼</button>
     <p class="t-tip">鍵盤：方向鍵或 WASD 行走，空白鍵或 E 相問、入城，Esc 或 Tab 開行囊。<br>手機：左下搖桿行走，右下「問」字互動，右上「囊」開行囊。</p>
@@ -168,7 +181,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
    </div>
   </div>
   <div id="t-create" class="panel" hidden>
-   <h3>初入江湖</h3>
+   <h3 id="t-cre-h">初入江湖</h3>
    <label for="t-name" class="k">少俠尊姓大名</label>
    <input id="t-name" maxlength="6" value="無名" autocomplete="off">
    <div class="row2"><button class="btn on" id="sx-m">男</button><button class="btn" id="sx-f">女</button></div>
@@ -1535,7 +1548,7 @@ async function goHome(silent){
   const id=G.home&&LOCS[G.home]?G.home:'luoxia';G.mode='over';S=null;G.loc=null;const m=locXY(id);{const s=freeSpot(m.x,m.y+36,m.x,m.y);G.p.x=s.x;G.p.y=s.y}
   if(!silent)await fadeTo(0);
 }
-const getScene=id=>SC[id]||(SC[id]=buildScene(id));
+const getScene=id=>SC[id]||(SC[id]=isTut(id)?tutScene(id):buildScene(id));
 async function enterLoc(id){
   G.busy=true;sfx('door');await fadeTo(1);
   G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;
@@ -1588,7 +1601,7 @@ function render(){
     const sx=Math.max(0,CAM.x),sy=Math.max(0,CAM.y),ex=Math.min(mw,CAM.x+vw),ey=Math.min(mh,CAM.y+vh);
     c.drawImage(S.img,sx,sy,ex-sx,ey-sy,sx,sy,ex-sx,ey-sy);
     const es=[];for(const s of S.spr)if(s.x>CAM.x-160&&s.x<CAM.x+vw+160&&s.y>CAM.y-40&&s.y<CAM.y+vh+260)es.push({y:s.y,k:'spr',x:s.x,s:s.s,img:s.img,ox:s.ox,oy:s.oy});
-    S.npcs.forEach(n=>es.push({y:n.y,k:'npc',n}));es.push({y:G.p.y,k:'me'});es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));
+    S.npcs.forEach(n=>es.push({y:n.y,k:'npc',n}));if(S.foes)for(const w of S.foes)es.push({y:w.y,k:'foe',w});es.push({y:G.p.y,k:'me'});es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));tutDraw(c);
   }
 }
 function updateHint(){
@@ -1603,6 +1616,7 @@ function update(dt){
     const r=regionAtPx(p.x,p.y);if(r!==LASTREG){if(LASTREG)banner(REG[r].n,REG[r].note);LASTREG=r;$('h-where').textContent=REG[r].n}
     updateWander(dt);if(typeof advTick==='function')advTick(dt);
   }else if(G.mode==='scene'){
+    if(S.tut){tutTick(dt);return}
     $('h-where').textContent=LOCS[G.loc].n;
     if(p.y>(S.h-1)*ST+2&&p.x>S.exitX[0]&&p.x<S.exitX[1])leaveLoc();
   }
@@ -1610,7 +1624,7 @@ function update(dt){
 let LAST=0;
 function loop(ts){
   requestAnimationFrame(loop);const dt=Math.min(.05,((ts-LAST)/1000)||0);LAST=ts;TIME+=dt;
-  if(G.mode==='over'||G.mode==='scene'){update(dt);if(!G.inBattle)render();updateHint();if(((TIME*2)|0)!==G.hudT){G.hudT=(TIME*2)|0;hud()}}
+  if(G.mode==='over'||G.mode==='scene'){update(dt);if(!G.inBattle)render();updateHint();tutBar();if(((TIME*2)|0)!==G.hudT){G.hudT=(TIME*2)|0;hud()}}
 }
 /* ===== 任務、NPC 對話、商店行情、門派、物品使用 ===== */
 const NPCN={};NPCS.forEach(n=>NPCN[n.id]=n);
@@ -1705,6 +1719,7 @@ async function completeQuest(id,n){
 }
 async function chat(n){const i=G.flags['l_'+n.id]|0;G.flags['l_'+n.id]=i+1;await say(n.n,n.lines[i%n.lines.length])}
 async function npcTalk(n){
+  if(n.tut)return tutTalk(n); /* 入門指引：守村老叟自成一套對話（p18d_tutstory.js） */
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st!=='active'||(q.to||q.giver)!==n.id)continue;
     if(q.kind==='talk'||qReady(id)){const ok=await completeQuest(id,n);if(ok||q.kind==='duel')return}}
   for(const id of(n.q||[]))if(canAccept(id)){await offerQuest(n,id);return}
@@ -1805,12 +1820,12 @@ function useItem(id){
     delItem(id);const m=[];
     if(it.hp){m.push('氣血 +'+Math.round(Math.min(it.hp,s.mhp-p.hp)));p.hp=Math.min(s.mhp,p.hp+it.hp)}
     if(it.mp){m.push('內力 +'+Math.round(Math.min(it.mp,s.mmp-p.mp)));p.mp=Math.min(s.mmp,p.mp+it.mp)}
-    toast('服「'+it.n+'」'+m.join('，'));hud();return true}
+    toast('服「'+it.n+'」'+m.join('，'));hud();tutEvt('med',id);return true}
   if(it.t==='wpn'||it.t==='arm'){const k=it.t==='wpn'?'wpn':'arm',old=p[k];delItem(id);if(old)addItem(old);p[k]=id;toast('裝備「'+enhName(id)+'」');hud();return true}
   if(it.t==='manual'){
     if(p.lv<it.lv){toast('功力不足，需 '+it.lv+' 級方能參悟');return false}
     if(p.skills.includes(it.sk)){toast('此武功已習得');return false}
-    delItem(id);p.skills.push(it.sk);toast('參悟「'+SKILLS[it.sk].n+'」！');sfx('learn');hud();return true}
+    delItem(id);p.skills.push(it.sk);toast('參悟「'+SKILLS[it.sk].n+'」！');sfx('learn');hud();tutEvt('manual',id);return true}
   if(it.t==='pill')return usePill(id);                                  /* 永久加點丹（p17c_alch.js） */
   if(it.t==='herb'){toast('此乃煉丹之材，可交藥舖藥師入爐煉製');return false}
   return false;
@@ -1834,7 +1849,7 @@ const say=(n,t)=>dlg(n,t,null).then(()=>{});
 const ask=(n,t,c)=>dlg(n,t,c);
 
 /* ---- 行囊選單 ---- */
-const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['adv','奇遇錄'],['log','更新日誌'],['sys','設定']];
+const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['adv','奇遇錄'],['guide','指南'],['log','更新日誌'],['sys','設定']];
 const TYPEN={med:'丹藥酒食',pill:'靈丹',wpn:'兵器',arm:'衣甲',manual:'密籍',herb:'藥材',good:'貨物',misc:'雜物',seal:'印信'};
 function openMenu(tab){
   const el=$('menu');let cur=tab||'status',sel=null;el.hidden=false;
@@ -1852,7 +1867,7 @@ function openMenu(tab){
   function stBody(){
     const p=G.p,s=stat(),n=Object.keys(SECTS).filter(k=>p.seals.includes(k));
     return'<div class="grid2"><div><h3>'+esc(p.name)+'</h3><div class="stat"><span class="k">等級</span><span>'+p.lv+'</span><span class="k">歷練</span><span>'+p.exp+' / '+need(p.lv)+'</span><span class="k">氣血</span><span>'+Math.ceil(p.hp)+' / '+s.mhp+'</span><span class="k">內力</span><span>'+Math.ceil(p.mp)+' / '+s.mmp+'</span><span class="k">攻擊</span><span>'+s.atk+'</span><span class="k">防禦</span><span>'+s.df+'</span><span class="k">身法</span><span>'+s.spd+'</span><span class="k">銀兩</span><span>'+p.gold+' 兩</span></div>'+ptBox()+'</div>'+
-      '<div><h3>身分</h3><div class="stat"><span class="k">門派</span><span>'+(p.sect?SECTS[p.sect].n:'無門無派')+'</span><span class="k">兵器</span><span>'+enhName(p.wpn)+'</span><span class="k">衣甲</span><span>'+enhName(p.arm)+'</span><span class="k">所在</span><span>'+(G.loc?LOCS[G.loc].n:REG[LASTREG||'zhongyuan'].n)+'</span><span class="k">歸處</span><span>'+LOCS[G.home].n+'</span></div>'+
+      '<div><h3>身分</h3><div class="stat"><span class="k">門派</span><span>'+(p.sect?SECTS[p.sect].n:'無門無派')+'</span><span class="k">兵器</span><span>'+enhName(p.wpn)+'</span><span class="k">衣甲</span><span>'+enhName(p.arm)+'</span><span class="k">所在</span><span>'+(G.loc?locName(G.loc):REG[LASTREG||'zhongyuan'].n)+'</span><span class="k">歸處</span><span>'+LOCS[G.home].n+'</span></div>'+
       '<h3 style="margin-top:12px">名門印信　'+n.length+'/'+Object.keys(SECTS).length+'</h3><div>'+Object.keys(SECTS).map(k=>'<span style="display:inline-block;margin:2px 6px 2px 0;padding:0 6px;border:1px solid '+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+';color:'+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+'">'+SECTS[k].n+'</span>').join('')+'</div></div></div>';
   }
   function invBody(){
@@ -1873,7 +1888,7 @@ function openMenu(tab){
     html+=act.length?act.map(k=>{const q=QUESTS[k];return'<div class="item" style="cursor:default"><span><b>'+q.n+'</b>'+(qReady(k)&&q.kind!=='talk'?'　<span class="red">可交付</span>':'')+'<small>'+esc(qText(k))+'　（'+npcName(q.to||q.giver)+'處交付）<br>'+esc(q.off.split('\n')[0])+'</small></span></div>'}).join(''):'<p class="k">暫無任務。多與各地人物交談，頭上有紅色「！」者有事相託。</p>';
     html+='<h3 style="margin-top:12px">已完成　'+dn.length+'</h3><p class="k">'+(dn.map(k=>QUESTS[k].n).join('、')||'尚無')+'</p>';return html;
   }
-  const pos=()=>G.mode==='over'?{x:G.p.x,y:G.p.y}:locXY(G.loc);
+  const pos=()=>G.mode==='over'?{x:G.p.x,y:G.p.y}:locXY(isTut(G.loc)?'luoxia':G.loc);
   const tcost=id=>{const a=pos(),b=locXY(id);return Math.round(10+dist(a.x,a.y,b.x,b.y)/20)};
   function mapBody(){return'<div id="mapwrap"><canvas id="mapcv"></canvas></div><div id="mapinfo" style="margin-top:8px;min-height:2.6em" class="k">點選「已到過」的地點，可雇快馬直達（路資依遠近）。</div>'}
   function drawMap(){
@@ -1902,9 +1917,10 @@ function openMenu(tab){
   function render(){
     if(cur==='log')logSeen();
     el.innerHTML='<div class="panel"><div class="tabs">'+TABS.map(t=>'<button class="btn'+(t[0]===cur?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+((t[0]==='status'&&(G.p.pts|0)>0)||(t[0]==='log'&&logUnread())?' <span style="color:#e8b923">●</span>':'')+'</button>').join('')+'<button class="btn x" data-x="1">關閉</button></div><div class="mbody" id="mb"></div></div>';
-    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='adv'?advBody():cur==='log'?logBody():sysBody();
+    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='adv'?advBody():cur==='guide'?guideBody():cur==='log'?logBody():sysBody();
     if(cur==='map')drawMap();
     if(cur==='sys'){const r=$('snd-vol');if(r)r.oninput=()=>sndVol(r.value/100);sndRefresh()}
+    tutMenuHl(el,cur);
   }
   el.onclick=async e=>{
     const b=e.target.closest('[data-tab],[data-x],[data-use],[data-trav],[data-sys],[data-snd],[data-pt]');if(!b)return;const d=b.dataset;
@@ -2076,7 +2092,7 @@ async function battle(foeId,lv,opt){
   /* --- 指令列 --- */
   const showMain=()=>{mode='main';sub.hidden=true;
     acts.innerHTML=['攻擊','武功','物品','逃走'].map((t,i)=>'<button class="btn'+(i===0?' seal':'')+'" data-a="'+i+'"'+(i===3&&opt.duel?' disabled':'')+'>'+(i+1)+'．'+t+'</button>').join('')};
-  const cmd=()=>new Promise(r=>{want=r;showMain()});
+  const cmd=()=>new Promise(r=>{want=r;showMain();hk('cmd')});
   const done=a=>{if(!want)return;const r=want;want=null;sub.hidden=true;mode='main';acts.querySelectorAll('button').forEach(b=>b.disabled=true);r(a)};
   const closeSub=()=>{sub.hidden=true;mode='main'};
   function openSub(kind){
@@ -2085,7 +2101,7 @@ async function battle(foeId,lv,opt){
       :Object.keys(p.inv).filter(k=>ITEMS[k].t==='med').map(k=>({id:k,off:0,html:'<b>'+ITEMS[k].n+' ×'+p.inv[k]+'</b><small>'+ITEMS[k].d+'</small>',pr:''}));
     sub.innerHTML='<div class="row2" style="align-items:center;margin-bottom:6px"><h3 style="margin:0;flex:1">'+(kind==='skill'?'施展武功':'取用物品')+'</h3><button class="btn" data-back="1" style="flex:0 0 auto">返回</button></div><div class="sl">'+
       (rows.length?rows.map((r,i)=>'<div class="item" data-i="'+i+'"'+(r.off?' style="opacity:.4"':'')+'><span>'+(i+1)+'．'+r.html+'</span><span class="pr">'+r.pr+'</span></div>').join(''):'<p class="k">空無一物。</p>')+'</div>';
-    sub.hidden=false;{const sl=sub.querySelector('.sl');if(sl)sl.scrollTop=0}
+    sub.hidden=false;{const sl=sub.querySelector('.sl');if(sl)sl.scrollTop=0}hk('sub:'+kind);
   }
   function pickSub(i){
     const r=rows[i];if(!r||!want)return;
@@ -2101,6 +2117,9 @@ async function battle(foeId,lv,opt){
   acts.onclick=e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)choose(+b.dataset.a)};
   sub.onclick=e=>{if(e.target.closest('[data-back]')){closeSub();return}const it=e.target.closest('[data-i]');if(it)pickSub(+it.dataset.i)};
   const h={act:()=>{if(want&&mode==='main')choose(0)},esc:()=>{if(mode!=='main')closeSub()},dig:n=>{if(!want)return;mode==='main'?choose(n-1):pickSub(n-1)}};
+  /* 入門指引的戰鬥提示掛鉤（opt.hook）：start／cmd／sub:item／sub:skill，只讀畫面、不改戰況 */
+  const ctx={opt,p,s,F,E,P,acts,sub,say:say2};
+  const hk=ev=>{if(opt.hook)try{opt.hook(ev,ctx)}catch(e){console.error(e)}};
   /* --- 動作 --- */
   const lunge=async who=>{if(who==='p')sfx('slash');const a=BT.A[who],D=(who==='p'?1:-1)*BT.w*.2;await anim(170,u=>{a.ox=D*Math.sin(u*1.5708)})};
   const back=async who=>{const a=BT.A[who],D=a.ox;await anim(200,u=>{a.ox=D*(1-u)})};
@@ -2123,14 +2142,14 @@ async function battle(foeId,lv,opt){
       say2(F.n+'截住了去路，逃脫不得！','red');return;
     }
     if(a.k==='item'){
-      const it=ITEMS[a.id],m=[];delItem(a.id);
+      const it=ITEMS[a.id],m=[];delItem(a.id);tutEvt('med',a.id);
       if(it.hp){const n=Math.round(Math.min(it.hp,s.mhp-p.hp));p.hp+=n;m.push('氣血回復 '+n);healFx(n)}
       if(it.mp){const n=Math.round(Math.min(it.mp,s.mmp-p.mp));p.mp+=n;m.push('內力回復 '+n);if(!it.hp)healFx(n)}
       if(it.cure&&P.psn){P.psn=0;m.push('毒氣盡解')}
       say2('你取出「'+it.n+'」服下，'+(m.join('，')||'略作調息')+'。','grn');upd();await sleep(650);return;
     }
     const basic=a.k!=='skill',sk=basic?SKILLS.quanjiao:SKILLS[a.id],px=BT.pp.x,py=BT.pp.y,col=skCol(sk);
-    if(!basic){p.mp=Math.max(0,p.mp-sk.c);addFx({k:'name',txt:sk.n,x:clamp(px+60,30,BT.w-30),y:BT.h*.12,col,size:Math.min(34,Math.round(BT.h*.09)),dur:1000})}
+    if(!basic){tutEvt('skill',a.id);p.mp=Math.max(0,p.mp-sk.c);addFx({k:'name',txt:sk.n,x:clamp(px+60,30,BT.w-30),y:BT.h*.12,col,size:Math.min(34,Math.round(BT.h*.09)),dur:1000})}
     if(sk.e==='heal'){const n=Math.round(Math.min(s.mhp-p.hp,s.mhp*sk.k));p.hp+=n;healFx(n);say2('你運起「'+sk.n+'」，吐納調息，氣血回復 '+n+'。','grn');upd();await sleep(750);return}
     if(sk.m===0&&sk.e==='guard'){P.guard=2;P.gk=sk.k;addFx({k:'shield',x:px,y:py-24*BT.sc,col:'#4a7a8a',dur:900});say2('你運起「'+sk.n+'」，護體神功大成，兩回合內所受傷害大減。','grn');upd();await sleep(750);return}
     const hits=sk.e==='multi'?sk.k:1;let total=0,crit=0,n=0;
@@ -2170,11 +2189,11 @@ async function battle(foeId,lv,opt){
   G.busy=true;G.inBattle=true;
   try{
     sfx(F.boss?'boss':'encounter');await fade(1);
-    BT.F=F;BT.fx=[];BT.shake=0;BT.theme=opt.duel?'arena':battleTheme();BT.seed=ri(1,99999);
+    BT.F=F;BT.fx=[];BT.shake=0;BT.theme=opt.theme||(opt.duel?'arena':battleTheme());BT.seed=ri(1,99999);
     for(const k of['p','e']){const a=BT.A[k];a.ox=a.oy=a.rot=0;a.al=1;a.hit=-1e9}
     log.innerHTML='';sub.hidden=true;acts.innerHTML='';el.hidden=false;BT.on=true;bsize();cancelAnimationFrame(BT.raf);BT.raf=requestAnimationFrame(bdraw);
     uiPush(h);upd();
-    say2(opt.duel?'「'+F.n+'」拔劍而立：「久仰大名，今日請賜教。」':F.boss?'「'+F.n+'」現身，殺氣逼人！':F.n+'攔住了去路！',F.boss?'red':'');
+    say2(opt.intro||(opt.duel?'「'+F.n+'」拔劍而立：「久仰大名，今日請賜教。」':F.boss?'「'+F.n+'」現身，殺氣逼人！':F.n+'攔住了去路！'),F.boss?'red':'');hk('start');
     if(F.boss)addFx({k:'name',txt:F.n,x:BT.w*.5,y:BT.h*.12,col:'#b0322b',size:Math.min(34,Math.round(BT.h*.08)),dur:1500});
     await fade(0);
     for(;;){
@@ -2189,8 +2208,8 @@ async function battle(foeId,lv,opt){
     }
     upd();
     if(res==='win'){
-      say2(F.n+'倒地不起，你贏了！','grn');MU.jingle('win');
-      await anim(700,u=>{const a=BT.A.e;a.al=1-u;a.oy=u*16;a.rot=u*1.2});
+      say2(opt.spar?F.n+'收杖笑道：「好！這一手已有幾分模樣。」':F.n+'倒地不起，你贏了！','grn');MU.jingle('win');
+      if(!opt.spar)await anim(700,u=>{const a=BT.A.e;a.al=1-u;a.oy=u*16;a.rot=u*1.2});
       if(!opt.duel){
         const dl=p.lv-lv,xm=F.boss?1:dl>=6?.15:dl>=4?.4:dl>=2?.75:1,exp=Math.max(1,Math.round(F.exp*xm)),gold=Math.round(F.g*Math.max(.3,xm)*rnd(.8,1.2));
         const got=[];for(const[id,pr]of(fd.drop||[])){const n=Math.floor(pr)+(Math.random()<pr-Math.floor(pr)?1:0);if(n){addItem(id,n);got.push('「'+ITEMS[id].n+'」'+(n>1?'×'+n:''))}}
@@ -2199,8 +2218,8 @@ async function battle(foeId,lv,opt){
       }
       await sleep(900);
     }else if(res==='lose'){
-      say2('你眼前一黑，力盡倒地……','red');MU.jingle('lose');
-      await anim(700,u=>{const a=BT.A.p;a.al=1-u*.6;a.rot=u*1.3});p.hp=Math.max(1,p.hp);await sleep(500);
+      say2(opt.spar?'你氣力不繼，守村老叟收杖扶住了你：「無妨，歇口氣再來。」':'你眼前一黑，力盡倒地……','red');if(!opt.spar)MU.jingle('lose');
+      if(!opt.spar)await anim(700,u=>{const a=BT.A.p;a.al=1-u*.6;a.rot=u*1.3});p.hp=Math.max(1,p.hp);await sleep(500);
     }else await sleep(300);
   }catch(e){console.error(e);res='flee'}
   uiPop(h);want=null;
@@ -2523,6 +2542,7 @@ MU.tick=()=>{
 MU.want=()=>{
   if(G.mode==='title')return'title';
   if(G.inBattle){if(BT.theme==='arena')return'duel';if(BT.F&&BT.F.boss)return'boss';return'battle'+(1+((BT.seed||0)%3))}
+  if(G.mode==='scene'&&G.loc&&TLOCS[G.loc])return TLOCS[G.loc].mood;
   if(G.mode==='scene'&&G.loc&&LOCS[G.loc])return TOWNMOOD[G.loc]||'town:'+LOCS[G.loc].r;
   return LASTREG||'zhongyuan';
 };
@@ -2796,8 +2816,15 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.6';
+const GAME_VER='1.7';
 const CHANGELOG=[
+ {v:'1.7',d:'2026/12/12',t:'入門指引',a:[
+  ['新','入門指引：標題畫面多了「入門指引」。點下去即開新檔，從「無名村」學起——與守村老叟交談接任務、翻任務簿、出村到後山荒野驅犬、受傷後服藥、領賞後研讀《入門劍式圖解》習得第一門武功、與老叟切磋，最後下山進落霞村。指引文字用文言，並寫明確切的按鍵或按鈕。'],
+  ['新','教學中有三處提示：畫面上方的目標列（隨進度自動更新）、行囊裡會閃動該點的分頁或物品、戰鬥中閃動該按的按鈕，並在戰鬥紀錄寫下金色提示。'],
+  ['新','教學所得的乾糧、金創藥、「入門劍式」、等級與銀兩，全部帶進正式遊戲。教學途中存檔、關掉再「續前緣」，會回到教學的進度。教學野犬只在接了任務後出現、殺滿三頭即止；落敗不罰銀兩。'],
+  ['新','囊中新增「指南」頁：操作、任務、戰鬥、丹藥、武功、屬性點、商舖、行路、存檔等要訣，隨時可翻。往後新增的功能也會補在這一頁。'],
+  ['新','新武功「入門劍式」（耗內力 5，威力勝過普通拳腳），須在入門指引中領得《入門劍式圖解》研讀。'],
+  ['改','標題畫面按鈕改序：有存檔時「續前緣」在最上；沒存檔時「入門指引」為先，「新入江湖」仍可直接開局。']]},
  {v:'1.6',d:'2026/12/06',t:'鍛鍊與丹爐',a:[
   ['新','裝備強化：鐵匠鋪新增「淬鍊強化」。身上的兵器、衣甲可用銀兩與精鐵（鐵匠有售）淬鍊至 +10，每級增原有攻、防、氣血各一成，+10 時倍增。失敗不損器物、不降等，只耗銀兩與精鐵；連敗者火候漸足，成功率遞增。+6 起另需隕鐵（失敗時退還）。身價不滿 100 兩的粗劣之物不堪淬鍊。'],
   ['新','煉丹：藥舖新增「請藥師煉丹」。備齊藥材、付爐火錢即可入爐，共 11 種丹方，依「丹道」等級逐步解鎖；丹道隨煉製精進，至 10 級。失敗時藥材退回一半（單枚者不損）。'],
@@ -3508,10 +3535,433 @@ function openAlchemy(title){
     render();
   });
 }
+/* ===== 入門指引（1.7）：資料 =====
+   無名村（tutv）與後山荒野（tutw）自成一表 TLOCS，不進 LOCS（免得大地圖、快馬、舊測試誤算）。
+   狀態都放 G.flags（舊檔缺＝無，向下相容）：
+   tut＝1 進行中／98 已出師抵落霞村／99 完成；tutloc＝所在教學場景；
+   tut_tab（看過任務頁）tut_pill（服過藥）tut_spar（切磋過）tuth_*（各項一次性提示已顯示）。 */
+const TLOCS={
+  tutv:{n:'無名村',note:'荒村一座，不載輿圖',dim:[28,20],th:'plain',mood:'village',seed:7301},
+  tutw:{n:'後山荒野',note:'草深及膝，野犬出沒',dim:[26,17],th:'steppe',mood:'zhongyuan',seed:7302}
+};
+const TUT_TXT='無名村後山荒野野犬守村老叟茅舍柴房木牌出村回村南下北上入荒野指引落霞村長入門劍式圖解驅犬';
+const isTut=id=>!!(id&&TLOCS[id]);
+const locName=id=>(LOCS[id]||TLOCS[id]||{n:'？'}).n;
+const tutOn=()=>!!(G.p&&G.flags&&G.flags.tut&&G.flags.tut<98);
+
+/* 敵人：野犬（驅犬任務）、守村老叟（切磋對手，下手極輕） */
+FOES.tut_dog={n:'野犬',k:'wolf',hp:.8,at:1,df:.6,xp:.7,g:.9,rb:'#8a7a5a',drop:[['langpi',.5]]};
+FOES.tut_elder={n:'守村老叟',k:'man',hp:1.2,at:.3,df:.5,rb:'#7a6a50',wp:'staff',hr:'white',drop:[]};
+
+/* 新手武功與密籍：由守村老叟於交差時所贈，帶出村外照用 */
+SKILLS.rumen={n:'入門劍式',sc:'江湖',c:5,m:1.5,e:'',k:0,d:'江湖入門招式，出劍有章，耗力甚微。'};
+ITEMS.m_rumen={n:'《入門劍式圖解》',t:'manual',sk:'rumen',lv:1,p:0,d:'守村老叟早年所繪，圖文並茂，專為初學者而設。（可研讀，習得「入門劍式」，需 1 級）'};
+
+/* 守村老叟 */
+const TNPCS=[
+  {id:'tut_elder',loc:'tutv',n:'守村老叟',at:[14.5,9.1],look:{rb:'#7a6a50',hr:'white',wp:'staff'},tut:1,q:['tut_hunt'],
+   lines:['山外江湖，比這後山凶險得多。','多帶金創藥，少逞英雄。']}
+];
+TNPCS.forEach(n=>{NPCN[n.id]=n});
+
+/* 〈驅犬〉：擊退三頭野犬。獎勵含密籍；其後的研讀、切磋由 tutAfterQuest 與 tutTalk 接手 */
+QUESTS.tut_hunt={n:'驅犬',giver:'tut_elder',lv:1,kind:'kill',tg:'tut_dog',cnt:3,
+  off:'少年，老夫有一事相託：後山荒野，近日野犬成群，村中牛羊不敢出牧。\n汝往擊退三頭，既為村除害，亦可試試身手。\n（接下後，由村南路口出村，入荒野，遇野犬即戰。）',
+  dg:'野犬仍在荒野遊蕩。由村南路口出村，走近野犬便戰；擊退三頭，再來見老夫。\n（戰鬥中按「攻擊」或數字鍵 1。氣血不足，可於「物品」中服金創藥。）',
+  dn:'好身手！野犬既退，村人又可牧牛了。\n這幾樣，你且收下：乾糧可果腹，金創藥可療傷；另有《入門劍式圖解》一冊，乃老夫早年所繪，日後用得著。',
+  rw:{exp:10,g:30,it:[['ganliang',3],['jinchuang',2],['m_rumen',1]],fx:(q,n)=>tutAfterQuest(n)}};
+/* ===== 入門指引（1.7）：無名村、後山荒野兩張小地圖 =====
+   與 buildScene 同一套畫法（宣紙底、水墨屋樹），但自成一格：不進 LOCS、沒有門與木箱，
+   場景欄位與 buildScene 相容（img solid road spr npcs inter keep spawn），另加：
+   S.tut=1、S.ent（各入口座標）、S.foes（荒野野犬）、S.R（出生點可達圖，生怪用）。 */
+function tutSignSpr(t){
+  return mkSpr(40,64,20,60,g=>{
+    inkLine(g,20,60,20,22,5,'#5a3a22',1);
+    g.fillStyle='#9a7a4a';g.strokeStyle='#1d1a16';g.lineWidth=1.3;g.fillRect(8,6,24,38);g.strokeRect(8,6,24,38);
+    vtext(g,t,20,25-([...t].length-1)*7,13,'#f1e4c4',FONT_B);
+  });
+}
+function tutWellSpr(){
+  return mkSpr(40,46,20,42,g=>{
+    g.fillStyle='#8a8578';g.strokeStyle='#1d1a16';g.lineWidth=1.4;g.beginPath();g.ellipse(20,32,15,8,0,0,6.3);g.fill();g.stroke();
+    g.fillStyle='#3a5a64';g.beginPath();g.ellipse(20,31,9,4,0,0,6.3);g.fill();
+    g.strokeStyle='#5a3a22';g.lineWidth=2.4;g.beginPath();g.moveTo(8,31);g.lineTo(8,10);g.moveTo(32,31);g.lineTo(32,10);g.moveTo(5,11);g.lineTo(35,11);g.stroke();
+  });
+}
+function tutScene(id){
+  const L=TLOCS[id],th=TH[L.th],w=L.dim[0],h=L.dim[1],rng=RNG(L.seed);
+  const S={id,w,h,L,th,solid:new Uint8Array(w*h),road:new Uint8Array(w*h),spr:[],npcs:[],inter:[],keep:[],img:null,sub:'',anch:{},tut:1,foes:[],ent:{},R:null};
+  const cv=document.createElement('canvas');cv.width=w*ST;cv.height=h*ST;const c=cv.getContext('2d');
+  paper(c,w*ST,h*ST,rng,th.g,th.w);
+  const setS=(x0,y0,ww,hh)=>{for(let y=Math.floor(y0);y<Math.ceil(y0+hh);y++)for(let x=Math.floor(x0);x<Math.ceil(x0+ww);x++)if(x>=0&&y>=0&&x<w&&y<h)S.solid[y*w+x]=1};
+  const setR=(x0,y0,ww,hh)=>{for(let y=Math.floor(y0);y<Math.ceil(y0+hh);y++)for(let x=Math.floor(x0);x<Math.ceil(x0+ww);x++)if(x>=0&&y>=0&&x<w&&y<h)S.road[y*w+x]=1};
+  const spr=(sp,x,y,s)=>S.spr.push({x,y,img:sp.img,ox:sp.ox,oy:sp.oy,s:s||1});
+  const keep=(x,y,r)=>S.keep.push([x,y,r]);
+  const free=(x,y)=>{if(x<1||y<1||x>=w-1||y>=h-1)return false;if(S.solid[y*w+x]||S.road[y*w+x])return false;for(const k of S.keep)if(Math.hypot(k[0]-x-.5,k[1]-y-.5)<k[2])return false;return true};
+  const sign=(x,y,t,label,msg)=>{spr(tutSignSpr(t),x*ST,y*ST);setS(x-.5,y-.8,1,.8);S.inter.push({x:x*ST,y:y*ST+10,r:44,label,type:'sign',msg})};
+  /* 地面草叢與斑點 */
+  for(let i=0;i<w*h/6;i++){const x=rng()*w*ST,y=rng()*h*ST;if(rng()<.5)tuft(c,x,y,4+rng()*3,'#7f9468');else{c.fillStyle=rgba('#7a6a4a',.25);c.beginPath();c.arc(x,y,1+rng(),0,6.3);c.fill()}}
+  if(id==='tutv'){
+    /* 村後遠山（上兩列不可入），茅舍三間、古井一口、水塘一方，一條小徑自北貫南 */
+    for(let i=0;i<7;i++)mountain(c,i*w*ST/6+(rng()-.5)*50,2.5*ST,210+rng()*100,100+rng()*70,rng,{col:'#7a7468',mist:th.g});
+    roadPatch(c,rng,13*ST,2*ST,2*ST,(h-2)*ST,th.road);roadPatch(c,rng,4*ST,8*ST,20*ST,2*ST,th.road);setR(13,2,2,h-2);setR(4,8,20,2);
+    setS(0,0,w,2);setS(0,0,1,h);setS(w-1,0,1,h);setS(0,h-1,12,1);setS(16,h-1,w-16,1);
+    const huts=[[3,3,6,4,'茅舍門前晾著幾串乾辣椒，屋內無人應答。'],[19,3,6,4,'柴扉虛掩，屋內隱約有織機之聲，卻不見人出來。'],[20,12,5,4,'柴房裡堆滿劈好的木柴，碼得整整齊齊。']];
+    for(const[bx,by,bw,bh,msg]of huts){
+      spr(mkSpr(bw*ST+16,bh*ST+16,bw*ST/2+8,bh*ST+8,g=>house(g,8,8,bw*ST,bh*ST,{style:'thatch',wall:'#e2d4ac',roof:'#b89a58'},rng)),(bx+bw/2)*ST,(by+bh)*ST);
+      setS(bx,by,bw,bh);keep(bx+bw/2,by+bh+.8,1.8);S.inter.push({x:(bx+bw/2)*ST,y:(by+bh)*ST+10,r:46,label:'茅舍',type:'sign',msg});
+    }
+    waterPatch(c,rng,3*ST,12.5*ST,4*ST,3*ST);setS(3,12.5,4,3);
+    spr(tutWellSpr(),19*ST,10.9*ST);setS(18.4,9.9,1.2,1);S.inter.push({x:19*ST,y:10.9*ST+8,r:40,label:'古井',type:'sign',msg:'井水清冽，映出你的倒影。\n（村人說，這口井比村子還老。）'});
+    sign(11.3,5.6,'村名','木牌','木牌上寫著：\n「無名村」\n（村人說：名者，身外之物，不提也罷。）');
+    sign(11.2,17.6,'荒野','木牌','木牌上寫著：\n「南出此口，通後山荒野。野犬出沒，行人慎之。」');
+    S.ent.start=[14*ST,4.4*ST];S.ent.south=[14*ST,(h-2.3)*ST];
+    keep(14,4.4,2.2);keep(14.5,9.1,2.2);keep(14,h-1.5,3.2);keep(5,16.5,1);
+    S.exitX=[12*ST,16*ST];
+    for(let i=0,n=0;i<500&&n<22;i++){const x=Math.floor(rng()*w),y=Math.floor(rng()*h);if(y<3||!free(x,y))continue;
+      const kd=th.tr[Math.floor(rng()*th.tr.length)];spr(treeSpr(kd,Math.floor(rng()*5)),(x+.5)*ST,(y+1)*ST,.7+rng()*.5);setS(x,y,1,1);n++}
+    for(let i=0;i<6;i++){const x=(2+rng()*(w-4))*ST,y=(11+rng()*7)*ST;if(free(Math.floor(x/ST),Math.floor(y/ST)))rock(c,x,y,9+rng()*8,rng,'#8a8578')}
+    for(let i=0;i<30;i++){const x=(17+rng()*9)*ST,y=(17+rng()*2.4)*ST;if(y<(h-.4)*ST)tuft(c,x,y,6+rng()*3,'#6f8a4e')}
+  }else{
+    /* 後山荒野：開闊草地，北緣一缺口通回村；散樹、亂石、一方水塘；野犬在此生出 */
+    roadPatch(c,rng,12*ST,0,3*ST,5.5*ST,th.road);setR(12,0,3,5);
+    setS(0,0,11,1);setS(15,0,w-15,1);setS(0,0,1,h);setS(w-1,0,1,h);setS(0,h-1,w,1);
+    for(let i=0;i<w*h/9;i++)tuft(c,rng()*w*ST,(1+rng()*(h-1))*ST,7+rng()*6,'#5f7a44');
+    for(let i=0;i<10;i++)blob(c,rng()*w*ST,(2+rng()*(h-3))*ST,70+rng()*90,28+rng()*30,'#6f8a4a',.2);
+    waterPatch(c,rng,17*ST,9*ST,5*ST,4*ST);setS(17,9,5,4);
+    S.ent.north=[13.4*ST,1.9*ST];S.exitTop=[11*ST,15*ST];
+    keep(13.4,1.9,2.6);keep(13,3.2,2.4);
+    const kinds=['broad','pine','willow','broad'];
+    for(let i=0,n=0;i<600&&n<26;i++){const x=Math.floor(rng()*w),y=Math.floor(rng()*h);if(y<2||!free(x,y))continue;if(y<6&&x>9&&x<17)continue;
+      spr(treeSpr(kinds[Math.floor(rng()*kinds.length)],Math.floor(rng()*5)),(x+.5)*ST,(y+1)*ST,.7+rng()*.55);setS(x,y,1,1);n++}
+    for(let i=0,n=0;i<300&&n<9;i++){const x=Math.floor(2+rng()*(w-4)),y=Math.floor(3+rng()*(h-5));if(!free(x,y))continue;rock(c,(x+.5)*ST,(y+.9)*ST,13+rng()*9,rng,'#8a8578');setS(x,y,1,1);n++}
+    S.R=reachMap(S,S.ent.north[0],S.ent.north[1]);
+  }
+  for(const n of TNPCS)if(n.loc===id)S.npcs.push(Object.assign({},n,{x:n.at[0]*ST,y:n.at[1]*ST,ph:rng()*6}));
+  S.img=cv;S.spawn={x:(S.ent.start||S.ent.north)[0],y:(S.ent.start||S.ent.north)[1]};
+  return S;
+}
+/* ===== 入門指引（1.7）：流程骨架 =====
+   「現在該做什麼」一律由狀態推導（tutStage），所以中途關掉再續、順序被打亂都不會卡。
+   提示列 #tutbar（場上）、選單內提示（p18e）、戰鬥紀錄提示（tutHook）三處各管各的，狀態只有一份。 */
+const tutF=()=>G.flags||(G.flags={});
+const tutQ=()=>(G.qs&&G.qs.tut_hunt)||null;
+const tutAct=()=>isTouch()?'點右下「問」':'按空白鍵';
+const tutMenuK=()=>isTouch()?'點右上「囊」':'按 Esc、Tab 或 I';
+const tutMoveK=()=>isTouch()?'左下搖桿':'方向鍵或 WASD';
+const tutMed=()=>cnt('jinchuang')>0||cnt('ganliang')>0;
+/* 受傷（氣血 ≤80%）、還沒服過藥、手上有藥：此時教服藥 */
+function tutHurt(){const s=stat();return G.p.hp<=s.mhp*.8&&!tutF().tut_pill&&tutMed()}
+function tutStage(){
+  const F=tutF(),q=tutQ();
+  if(F.tut===98){ /* 已出師：領了村長的任務，或已去過別處，就算畢業 */
+    if((G.qs&&G.qs.m_bandit)||Object.keys(G.vis||{}).some(k=>k!=='luoxia')){F.tut=99;return''}
+    return'village';
+  }
+  if(!tutOn())return'';
+  if(!q)return'talk';
+  if(tutHurt())return'pill';
+  if(q.st==='active'){
+    if(qReady('tut_hunt'))return G.loc==='tutw'?'back':'turnin';
+    if(G.loc==='tutw')return'fight';
+    return F.tut_tab?'go':'menu';
+  }
+  if(!G.p.skills.includes('rumen'))return'study';
+  if(!F.tut_spar)return'spar';
+  return'leave';
+}
+function tutObj(){
+  const st=tutStage();if(!st)return null;const q=tutQ(),n=q?(q.n||0):0;
+  const T={
+    talk:'趨前與守村老叟言（'+tutAct()+'）。頭上有紅「！」者，皆有事相託。',
+    menu:'開行囊（'+tutMenuK()+'），翻至「任務」一頁，看看所接之事。',
+    go:'循小徑南行，由村南路口出村，入後山荒野。（'+tutMoveK()+'行走）',
+    fight:'荒野之中有野犬，走近即戰。擊退三頭（'+n+'/3）。',
+    back:'野犬已退。北行回村，向守村老叟交差。',
+    turnin:'野犬已退。與守村老叟交談（'+tutAct()+'），領取酬賞。',
+    pill:'氣血已損。開行囊（'+tutMenuK()+'），於「行囊」頁點選金創藥服用。',
+    study:'開行囊（'+tutMenuK()+'），於「行囊」頁點選《入門劍式圖解》研讀。',
+    spar:'與守村老叟交談（'+tutAct()+'），請他切磋，試用新學的武功。',
+    leave:'與守村老叟辭行，下山入江湖。',
+    village:G.loc==='luoxia'?'走近落霞村長（頭上有紅「！」），'+tutAct()+'與他交談。':'村長尚有事相託，返「落霞村」尋他。'
+  };
+  return{k:st,t:T[st]};
+}
+/* 場上提示列：對話、選單、戰鬥時隱藏（那些場合各有自己的提示） */
+let _tbT='';
+function tutBar(){
+  const el=$('tutbar');if(!el)return;let t='';
+  try{if(G.p&&(G.mode==='scene'||G.mode==='over')&&!uiBusy()&&!G.inBattle){const o=tutObj();if(o)t=o.t}}catch(e){}
+  if(t!==_tbT){_tbT=t;el.hidden=!t;$('tut-s').textContent=t}
+}
+function tutReset(){_tbT='';const el=$('tutbar');if(el)el.hidden=true}
+/* 場上目標標記：金色小箭頭上下浮動。老叟頭上已有「！／？」，箭頭放在其上；出口放在缺口處 */
+function tutDraw(c){
+  if(!G.p||!S)return;const st=tutStage();if(!st)return;let tg=null;
+  const npc=id=>S.npcs.find(n=>n.id===id);
+  if(S.id==='tutv'){
+    if(st==='talk'||st==='turnin'||st==='spar'||st==='leave'){const n=npc('tut_elder');if(n)tg={x:n.x,y:n.y-76,t:'守村老叟'}}
+    else if(st==='go')tg={x:(S.exitX[0]+S.exitX[1])/2,y:(S.h-2.3)*ST,t:'出村'};
+  }else if(S.id==='tutw'&&st==='back')tg={x:(S.exitTop[0]+S.exitTop[1])/2,y:ST*1.9,t:'回村'};
+  else if(S.id==='luoxia'&&st==='village'){const n=npc('cunzhang');if(n)tg={x:n.x,y:n.y-76,t:'村長'}}
+  if(!tg)return;
+  const b=Math.sin(TIME*5)*4;c.save();c.translate(tg.x,tg.y+b);
+  c.fillStyle='#d9a62b';c.strokeStyle='#1d1a16';c.lineWidth=1.6;c.beginPath();c.moveTo(-9,-4);c.lineTo(9,-4);c.lineTo(0,12);c.closePath();c.fill();c.stroke();
+  c.font='bold 13px '+FONT_B;c.textAlign='center';c.textBaseline='bottom';c.lineWidth=3.2;c.strokeStyle='rgba(244,236,214,.95)';c.strokeText(tg.t,0,-8);c.fillStyle='#8a5a14';c.fillText(tg.t,0,-8);
+  c.restore();
+}
+/* 一次性事件：由 useItem（服藥、研讀）與戰鬥（出招）呼叫。只在教學進行中記錄，不污染一般存檔 */
+function tutEvt(k,id){
+  if(!G.p||!tutOn())return;const F=tutF();
+  if(k==='med')F.tut_pill=1;
+  else if(k==='skill'&&id==='rumen')F.tut_skill=1;
+}
+/* 戰鬥提示：battle() 於 start／cmd／sub:item／sub:skill 時呼叫。提示寫進戰鬥紀錄（金色），並讓該按鈕閃動 */
+function tutHook(ev,x){
+  const F=tutF(),o=x.opt,p=x.p,s=x.s,acts=x.acts,sub=x.sub,seen=x.seen||(x.seen={});
+  const hl=sel=>{const b=acts.querySelector(sel);if(b)b.classList.add('tuthl')};
+  const hlRow=txt=>{for(const r of sub.querySelectorAll('.item'))if(r.textContent.includes(txt)){r.classList.add('tuthl');return true}return false};
+  const tip=(k,t)=>{if(seen[k])return;seen[k]=1;x.say(t,'tutl')};
+  const nk=n=>isTouch()?'':'（或按數字鍵 '+n+'）'; /* 手機沒有鍵盤，不提數字鍵 */
+  if(ev==='start'){
+    if(o.spar)tip('s0','〔指引〕切磋點到為止，不傷性命。這一仗要試用「武功」：點「武功」'+nk(2)+'，再選「入門劍式」。');
+    else if(!F.tuth_atk){F.tuth_atk=1;x.first=1;tip('a0','〔指引〕雙方輪流出手。「攻擊」'+nk(1)+'揮劍；「武功」耗內力，威力較大；「物品」可服藥；「逃走」未必能成。')}
+  }else if(ev==='cmd'){
+    if(o.spar&&!F.tut_skill){hl('[data-a="1"]');return}
+    if(!F.tut_pill&&p.hp<=s.mhp*.7&&tutMed()){tip('h0','〔指引〕氣血已損。點「物品」'+nk(3)+'，選金創藥服用。服藥這一回合不能出招，敵人仍會出手，宜在氣血見底之前。');hl('[data-a="2"]')}
+    else if(x.first)hl('[data-a="0"]');
+  }else if(ev==='sub:item'){hlRow('金創藥')||hlRow('乾糧');tip('i0','〔指引〕點選要服的藥。氣血已滿時，藥不能服。')}
+  else if(ev==='sub:skill'&&o.spar){hlRow('入門劍式');tip('k0','〔指引〕選「入門劍式」：耗內力 5，威力勝過尋常拳腳。')}
+}
+/* ===== 入門指引（1.7）：場景進出、出口、荒野野犬、戰鬥與落敗 =====
+   防刷：野犬只在「任務進行中」生，且場上隻數 ≤ 還差幾隻；殺滿即不再生。落敗不罰錢，回村補滿。 */
+async function tutEnter(id,from,quick){
+  G.busy=true;
+  if(!quick){sfx('door');await fadeTo(1)}
+  G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.foes.length=0;S.safe=2;S.spT=.6;
+  const e=S.ent[from]||S.ent[Object.keys(S.ent)[0]];G.p.x=e[0];G.p.y=e[1];G.p.fx=0;G.p.fy=from==='south'?-1:1;
+  const F=tutF();F.tutloc=id;if(id==='tutw')F.tut_tab=1; /* 已走到荒野，就不必再補提示「開行囊看任務」 */
+  await fadeTo(0);banner(S.L.n,'入門指引．'+S.L.note);
+  G.busy=false;hud();autosave();
+}
+/* 每格呼叫（p7_game.js 的 update，教學場景專用）：出口判定、荒野野犬 */
+function tutTick(dt){
+  const p=G.p;$('h-where').textContent=locName(G.loc);S.safe=Math.max(0,(S.safe||0)-dt);
+  if(S.id==='tutv'&&p.y>(S.h-1)*ST+2&&p.x>S.exitX[0]&&p.x<S.exitX[1]){
+    if(!tutQ()){if(TIME-(S.nudge||-9)>2.5){S.nudge=TIME;toast('先與守村老叟說上幾句，再出村不遲。')}p.y=(S.h-1)*ST-12;return}
+    tutEnter('tutw','north');return;
+  }
+  if(S.id==='tutw'){
+    if(p.y<ST*.6&&p.x>S.exitTop[0]&&p.x<S.exitTop[1]){tutEnter('tutv','south');return}
+    tutFoes(dt);
+  }
+}
+function tutFoes(dt){
+  const p=G.p,q=tutQ(),F=S.foes,left=q&&q.st==='active'?Math.max(0,QUESTS.tut_hunt.cnt-(q.n||0)):0;
+  S.spT=(S.spT||0)-dt;
+  if(left>0&&F.length<Math.min(2,left)&&S.spT<=0&&S.R){
+    for(let k=0;k<40;k++){const x=rnd(2,S.w-2)*ST,y=rnd(3,S.h-1.5)*ST;
+      if(blocked(x,y)||!S.R.at(x,y)||dist(x,y,p.x,p.y)<170||dist(x,y,S.ent.north[0],S.ent.north[1])<140)continue;
+      F.push({x,y,foe:'tut_dog',lv:1,vx:0,vy:0,ph:rnd(0,6),tm:0,fl:1});S.spT=.9;break}}
+  for(const w of F){const d=Math.max(1,dist(p.x,p.y,w.x,w.y));
+    w.tm-=dt;if(w.tm<=0){w.tm=rnd(1.5,3.5);const a=rnd(0,6.28);w.vx=Math.cos(a)*20;w.vy=Math.sin(a)*20}
+    let vx=w.vx,vy=w.vy;if(d<190&&S.safe<=0){vx=(p.x-w.x)/d*46;vy=(p.y-w.y)/d*46}
+    const nx=w.x+vx*dt,ny=w.y+vy*dt;
+    if(!blocked(nx,w.y)&&(!S.R||S.R.at(nx,w.y)))w.x=nx;if(!blocked(w.x,ny)&&(!S.R||S.R.at(w.x,ny)))w.y=ny;if(vx)w.fl=vx>0?1:-1;
+    if(d<17&&S.safe<=0&&!uiBusy()){tutFight(w);return}}
+}
+async function tutFight(w){
+  G.busy=true;
+  const r=await battle('tut_dog',1,{theme:'forest',hook:tutHook});
+  const i=S.foes.indexOf(w);if(i>=0&&r!=='lose'&&r!=='flee')S.foes.splice(i,1);
+  S.safe=r==='flee'?3.5:2.5;G.busy=false;hud();
+  if(r==='lose'){await tutDefeat();return}
+  if(r==='win'&&tutQ()&&qReady('tut_hunt'))toast('野犬已退，北行回村交差');
+  autosave();
+}
+/* 落敗：不罰錢，被老叟拾回村中，氣血內力補滿；任務進度照舊 */
+async function tutDefeat(){
+  G.busy=true;const p=G.p,s=stat();await fadeTo(1);p.hp=s.mhp;p.mp=s.mmp;
+  G.loc='tutv';S=getScene('tutv');const e=S.ent.south;p.x=e[0];p.y=e[1];tutF().tutloc='tutv';
+  await fadeTo(0);
+  await say('','你眼前一黑，倒在草叢之中。\n醒來時，已在無名村，守村老叟正遞來一碗熱湯。');
+  await say('守村老叟','「無妨，初出茅廬，誰不挨上幾口？傷勢內力，老夫替你調養好了。\n下回謹慎些：氣血見底之前，先服藥。」');
+  G.busy=false;hud();autosave();
+}
+/* ===== 入門指引（1.7）：開場、老叟對話、切磋、出師、續玩 =====
+   文言為主，操作提示用淺近文言並寫明確切的按鍵／按鈕名稱。 */
+async function tutGame(name,sex){
+  G.p=newPlayer(name,sex);G.flags={tut:1};G.qs={};G.vis={};G.kills={};G.home='luoxia';G.play=0;
+  const s=stat();G.p.hp=s.mhp;G.p.mp=s.mmp;const m=locXY('luoxia');G.p.x=m.x;G.p.y=m.y+44;
+  await fadeTo(1);enterWorld();G.busy=true;render();await fadeTo(0);
+  await say('','神州遼闊，江湖路遠。');
+  await say('',name+'自幼失怙，賴落霞村長撫養成人。今已年少，將辭鄉入江湖。');
+  await say('村長','「'+name+'，江湖險惡，未諳門道而出，猶盲者夜行。後山有村，名曰無名，守村老叟昔年曾走江湖。汝且往拜之，習接任務、臨敵、服藥、練功諸事，學成再歸。」');
+  await say('','（入門指引：行走用'+tutMoveK()+'。畫面上方有提示，隨之而行即可。）');
+  await tutEnter('tutv','start');
+}
+/* 續前緣：讀檔後若仍在教學中，回到該場景 */
+async function tutResume(){
+  const F=tutF(),w=F.tutloc==='tutw';
+  G.busy=true;await tutEnter(w?'tutw':'tutv',w?'north':'start',true);
+}
+/* 〈驅犬〉交差後的接續（任務 rw.fx 呼叫）：提示屬性點、補教服藥（若前面沒服過）、引導研讀密籍。
+   服藥一課通常在打野犬時就學了（受傷即提示）；萬一全程毫髮無傷或置之不理，這裡補一手：
+   氣血還飽滿，老叟便「考你一考」輕彈一指，讓你真的掛點彩，才有藥可服。 */
+async function tutAfterQuest(n){
+  if((G.p.pts|0)>0)await say('','〔提示〕升級所得之「屬性點」，可於行囊「狀態」頁分配（氣血、內力、攻擊、防禦、身法），不急，日後再配亦可。');
+  if(!tutF().tut_pill){
+    const s=stat();
+    if(G.p.hp>s.mhp*.7){
+      await say(n.n,'且慢。江湖人最忌硬撐，老夫考你一考——看指！');
+      const d=Math.max(1,Math.round(G.p.hp-s.mhp*.6));G.p.hp=Math.max(1,G.p.hp-d);sfx('hurt');toast('一縷勁風擦過肩頭，氣血 −'+d);hud();
+    }
+    await say(n.n,'受了傷，莫硬撐，服藥便是。\n（'+tutMenuK()+'，於「行囊」頁，點選金創藥。氣血已滿時，藥是服不下的。）');
+  }
+  await say(n.n,'另有那冊《入門劍式圖解》，服藥之後不妨一併研讀。\n（於「行囊」頁，「密籍」一欄，點選它。）');
+}
+/* 與守村老叟交談：依任務與旗標分流（不依「階段」字串，免得受提示順序影響） */
+async function tutTalk(n){
+  const F=tutF(),q=tutQ(),name=G.p.name;
+  const skip=async()=>{
+    const i=await ask(n.n,'果真要略過指引，徑自下山？\n（教學中的賞賜將不再發放；落霞村長仍在等你。）',['確定下山','再想想']);
+    if(i===0)await tutGraduate(n,true);
+  };
+  if(!q){
+    if(!F.tut_met){F.tut_met=1;
+      await say(n.n,'來者可是落霞村的'+name+'？村長書信，老夫已收到。');
+      await say(n.n,'江湖第一課，曰「接任務」。凡人頭上有紅「！」者，皆有事相託；與之交談，擇「接下此事」，即為接任務。老夫頭上這枚，你可瞧見了？');
+    }
+    const Q=QUESTS.tut_hunt,i=await ask(n.n,Q.off,['接下此事','容我三思','我已熟悉，徑自出村']);
+    if(i===0){G.qs.tut_hunt={st:'active',n:0};toast('接下任務：'+Q.n);sfx('quest');hud();autosave();
+      await say(n.n,'好！此事已記入你的任務簿。\n（'+tutMenuK()+'，可開行囊翻看。）')}
+    else if(i===1)await say(n.n,'也罷，思定再來。');
+    else await skip();
+    return;
+  }
+  if(q.st==='active'){
+    if(qReady('tut_hunt')){await completeQuest('tut_hunt',n);return}
+    const i=await ask(n.n,QUESTS.tut_hunt.dg,['知道了','徑自出村（略過指引）']);
+    if(i===1)await skip();
+    return;
+  }
+  if(!G.p.skills.includes('rumen')){
+    const i=await ask(n.n,'圖解既已在手，何不當場研讀？\n（'+tutMenuK()+'，於「行囊」頁，「密籍」一欄，點選《入門劍式圖解》。）',['知道了','徑自出村（略過指引）']);
+    if(i===1)await skip();
+    return;
+  }
+  if(!F.tut_spar){
+    const i=await ask(n.n,'入門劍式已成。來，與老夫過上兩招，看看威力如何。\n（切磋點到為止，不傷性命，亦無賞賜。）',['請老叟指點','容我再備一備','我已熟悉，徑自出村']);
+    if(i===0){await tutSpar(n);await tutLeaveAsk(n)}
+    else if(i===1)await say(n.n,'也好，備妥再來。');
+    else await skip();
+    return;
+  }
+  await tutLeaveAsk(n);
+}
+async function tutLeaveAsk(n){
+  const i=await ask(n.n,'該教的，老夫都教了。\n（辭行之後，便下山往落霞村去，無名村不可再回。）',['辭行下山','再待片刻']);
+  if(i===0)await tutGraduate(n,false);
+}
+/* 切磋：老叟只守不攻。須在戰鬥中用過「入門劍式」才算數，否則再來一回 */
+async function tutSpar(n){
+  const F=tutF();
+  await say(n.n,'好。老夫只守不攻，你儘管放手施為。');
+  for(;;){
+    const s0=stat();G.p.hp=s0.mhp;G.p.mp=s0.mmp;hud();
+    const r=await battle('tut_elder',1,{duel:1,spar:1,theme:'plain',hook:tutHook,intro:'守村老叟橫杖而立：「來吧，不必留情。」'});
+    const s1=stat();G.p.hp=s1.mhp;G.p.mp=s1.mmp;hud();
+    if(F.tut_skill){F.tut_spar=1;break}
+    await say(n.n,r==='win'?'力道是有了，可你還沒用上「武功」這一項。再來一回：戰鬥中點「武功」，選「入門劍式」。':'無妨，歇口氣再來。這回記得用「武功」一項。');
+  }
+  await say(n.n,'好！此式耗內力五分，威力卻勝尋常拳腳。往後武功越學越多，內力便是本錢。');
+  autosave();
+}
+/* 出師：下山入落霞村。skipped＝略過指引（不說教學結語） */
+async function tutGraduate(n,skipped){
+  const F=tutF();
+  if(skipped)await say(n.n,'也罷，既已胸有成竹，老夫不留。江湖路遠，珍重。');
+  else{
+    await say(n.n,'今日所授，不過江湖之皮毛：接任務，戰野獸，服丹藥，練武功，升級後分屬性點。餘下的，須你自己去闖。');
+    await say(n.n,'下山之後，落霞村長另有一事相託。去罷，少年，江湖路遠，珍重。');
+    await say('','（行囊之中另有「指南」一頁，載各項要訣，隨時可翻看。）');
+  }
+  F.tut=98;delete F.tutloc;
+  await enterLoc('luoxia');
+}
+/* ===== 入門指引（1.7）：行囊內提示與「指南」頁 =====
+   tutMenuHl：行囊每次重畫後呼叫。依 tutStage() 讓該點的分頁／物品列閃動，並在頁首放一句提示。
+   guideBody：「指南」頁（任何時候都能翻，不只教學中）。後來新增的功能（同伴、天氣……）只需在此補一節，
+   再於首次遇上時用一次性提示點到為止，不必改教學村。 */
+function tutMenuHl(el,cur){
+  try{
+    if(!G.p)return;const st=tutStage();if(!st)return;const mb=$('mb');if(!mb)return;
+    const tab=k=>el.querySelector('[data-tab="'+k+'"]'),row=id=>mb.querySelector('[data-use="'+id+'"]');
+    const hl=e=>{if(e)e.classList.add('tuthl')};
+    const tip=h=>{const d=document.createElement('div');d.className='tuttip';d.innerHTML='<b>〔指引〕</b>'+h;mb.insertBefore(d,mb.firstChild)};
+    if(st==='menu'){
+      if(cur==='quest'){tutF().tut_tab=1;tip('此即「任務簿」，〈驅犬〉是你剛接的事。看畢，點右上「關閉」，循小徑南行，由村南路口出村。')}
+      else{hl(tab('quest'));tip('請點上方「任務」一頁，看看所接之事。')}
+    }else if(st==='pill'){
+      if(cur==='inv'){hl(row('jinchuang')||row('ganliang'));tip('氣血已損。點選「金創藥」，服下療傷。')}
+      else{hl(tab('inv'));tip('氣血已損。請點上方「行囊」一頁，再點選「金創藥」服用。')}
+    }else if(st==='study'){
+      if(cur==='inv'){hl(row('m_rumen'));tip('點選《入門劍式圖解》，研讀習武。')}
+      else{hl(tab('inv'));tip('請點上方「行囊」一頁，再點選《入門劍式圖解》研讀。')}
+    }
+  }catch(e){console.error(e)}
+}
+/* 江湖指南：每節一個標題，下列要點。鍵位依裝置顯示（手機與鍵盤並陳，免得換裝置時找不到） */
+function guideBody(){
+  const kb=t=>'<span class="kb">'+t+'</span>';
+  const sec=(h,l)=>'<h4>'+h+'</h4><ul>'+l.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  return'<div class="gd"><p class="k">各項要訣，隨時可翻看。新學的功能，往後也會補在這一頁。</p>'+
+  sec('行走與互動',[
+    '行走：方向鍵或 WASD；手機用左下搖桿。',
+    '互動：走近人物或建築，按'+kb('空白')+'、'+kb('Enter')+'或'+kb('E')+'；手機點右下「問」字。',
+    '開行囊：'+kb('Esc')+'、'+kb('Tab')+'或'+kb('I')+'；手機點右上「囊」字。'])+
+  sec('任務',[
+    '人物頭上有紅色「！」者，有事相託：與之交談，選「接下」即為接任務。',
+    '進行中的任務見畫面左側，詳情在行囊「任務」頁。',
+    '完成後回到委託人處，其頭上會有金色「？」，交談即領賞（歷練、銀兩、物品）。',
+    '任務有擊敗敵人、尋物、送信、走訪指定地點等數種，委託人會說明。'])+
+  sec('戰鬥',[
+    '走進野外敵人，或遭攔路者，即入戰鬥。雙方輪流出手。',
+    '四項指令：「攻擊」「武功」「物品」「逃走」，亦可按數字鍵 '+kb('1')+'～'+kb('4')+'。',
+    '「武功」耗內力、威力較大；內力不足時，只能普通攻擊。',
+    '「物品」可服丹藥酒食，但須氣血或內力有損才服得下，且佔一回合。',
+    '「逃走」未必成功，遇上首領更難；論劍之約不可退卻。',
+    '落敗會折損一成五銀兩，被路人救回「歸處」（上次住店之地），氣血內力只剩三成；傷重宜先服藥或避戰。'])+
+  sec('丹藥與乾糧',[
+    '行囊「行囊」頁點選藥物即可服用。金創藥補氣血，還靈丹補內力，乾糧亦能補一些氣血。',
+    '客棧「住店歇息」要花銀兩，傷勢與內力盡復，並記下該處為「歸處」。',
+    '藥舖可請藥師煉丹；鐵匠鋪可淬鍊強化兵器、衣甲。'])+
+  sec('武功與密籍',[
+    '行囊「密籍」一欄點選「研讀」，功力（等級）夠了就能習得新武功。',
+    '拜入門派、於門派學藝，亦可習得武功。已習武功見「武學」頁。'])+
+  sec('升級與屬性點',[
+    '擊敗敵人得歷練，滿了便升級；每升一級得 5 點屬性點。',
+    '到行囊「狀態」頁自由分配：氣血、內力、攻擊、防禦、身法。偏重一項，他項便弱。',
+    '配錯了可花銀兩「散功重修」，把點數收回重配。'])+
+  sec('銀兩與商舖',[
+    '城鎮的商舖可買賣。貨物在「產地」價賤，在「稀缺」之處價高，低買高賣可獲利。',
+    '貨物有載重上限，裝滿了就載不下。'])+
+  sec('行路',[
+    '習得輕功後，行走時按住 '+kb('Shift')+'（手機點「問」字上方的「輕」）可疾行，耗內力。',
+    '行囊「輿圖」頁：已到過的地點可雇快馬直達，路資依遠近。',
+    '野外偶有「奇遇」，怎麼選，結果不同；茶棚與說書常透露隱祕之地的線索，記在「奇遇錄」。'])+
+  sec('門派與論劍',[
+    '入門派須先過試煉，試煉授「印信」；集齊五派印信，可登論劍臺。'])+
+  sec('存檔',[
+    '遊戲會自動存檔（出入城鎮、完成任務、離開頁面時）；「設定」頁可立即存檔。',
+    '換裝置，或瀏覽器清除資料之前，務必先到標題畫面或「設定」頁複製「存檔碼」（JH1-…）收好，貼回即可還原。',
+    '想重學新手教學：標題畫面點「入門指引」，會開新檔覆蓋現有存檔，請先備份存檔碼。'])+
+  '</div>';
+}
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
 function snapshot(){
-  const p=G.p;let x=p.x,y=p.y;if(G.mode==='scene'&&G.loc){const m=locXY(G.loc);x=m.x;y=m.y+40}
+  const p=G.p;let x=p.x,y=p.y;if(G.mode==='scene'&&G.loc){const m=locXY(isTut(G.loc)?'luoxia':G.loc);x=m.x;y=m.y+40}
   return{v:1,t:Date.now(),p:Object.assign({},p,{x,y}),flags:G.flags,qs:G.qs,vis:G.vis,kills:G.kills,home:G.home,play:Math.round(G.play)};
 }
 function saveGame(show){
@@ -3548,15 +3998,26 @@ async function newGame(name,sex){
 }
 async function continueGame(){
   const d=readSave();if(!d){G.busy=false;toast('尚無存檔');return}
-  await fadeTo(1);applySave(d);enterWorld();render();await fadeTo(0);
+  await fadeTo(1);applySave(d);enterWorld();
+  if(tutOn()){await tutResume();return} /* 入門指引中途存檔：回到教學場景 */
+  render();await fadeTo(0);
   banner('重返江湖',G.p.name+'　Lv.'+G.p.lv);
 }
 function toTitle(){
-  UIS.length=0;G.mode='title';G.busy=false;G.inBattle=false;S=null;
+  UIS.length=0;G.mode='title';G.busy=false;G.inBattle=false;S=null;tutReset();
   $('hud').hidden=true;$('touch').hidden=true;$('dlg').hidden=true;$('menu').hidden=true;$('shop').hidden=true;$('fade').style.opacity=0;
   $('title').hidden=false;$('t-create').hidden=true;$('t-box').hidden=false;refreshTitle();paintTitle();
 }
-function refreshTitle(){const d=readSave(),b=$('t-cont');b.hidden=!d;if(d)b.textContent='續前緣　'+d.p.name+'　Lv.'+d.p.lv}
+/* 標題按鈕次序：有存檔 → 續前緣（朱印）、入門指引、新入江湖；沒存檔 → 入門指引（朱印）、新入江湖 */
+function refreshTitle(){
+  const d=readSave(),b=$('t-cont'),tu=$('t-tut'),nw=$('t-new');b.hidden=!d;if(d)b.textContent='續前緣　'+d.p.name+'　Lv.'+d.p.lv;
+  /* #t-menu 是直排 flex：每個子項都要給 order，否則沒設的（提示、樂聲鈕）會跳到最上面 */
+  const o=(e,n)=>{if(e)e.style.order=n};
+  if(d){o(b,0);o(tu,1);o(nw,2)}else{o(tu,0);o(nw,1);o(b,2)}
+  o($('t-code'),3);o(document.querySelector('#t-menu .t-tip'),4);o($('t-snd'),5);
+  b.classList.toggle('seal',!!d);tu.classList.toggle('seal',!d);nw.classList.remove('seal'); /* 朱印只給最該按的那顆 */
+  delete tu.dataset.ok;delete nw.dataset.ok;tu.textContent='入門指引';nw.textContent='新入江湖';
+}
 /* ---- 標題畫面：一幅水墨山水 ---- */
 function paintTitle(){
   const c=$('tcv').getContext('2d'),w=VW,h=VH,rng=RNG(20261125);if(!w||!h)return;c.setTransform(DPR,0,0,DPR,0,0);
@@ -3577,6 +4038,7 @@ function fontTxt(){
   let t='江湖行神州武林錄論劍行走';
   for(const k in LOCS){const L=LOCS[k];t+=L.n+(L.sub||'')+(L.note||'');(L.bld||[]).forEach(b=>t+=b[2])}
   for(const k in REG)t+=REG[k].n+(REG[k].note||'');for(const k in SECTS)t+=SECTS[k].n;NPCS.forEach(n=>t+=n.n);
+  t+=TUT_TXT;
   return[...new Set(t)].join('');
 }
 function loadFonts(){
@@ -3589,17 +4051,26 @@ function worldReady(){
   return WORLD||(WORLD=Promise.all([loadFonts(),(async()=>{await sleep(40);try{if(!OW.ready)buildOverworld()}catch(e){console.error(e)}})()]).then(()=>{WORLD_DONE=true}));
 }
 /* ---- 啟動 ---- */
-let SEX='m';
+let SEX='m',TUTMODE=0;
 function setSex(v){SEX=v;$('sx-m').classList.toggle('on',v==='m');$('sx-f').classList.toggle('on',v==='f')}
+/* 「新入江湖」與「入門指引」共用建立角色面板；有舊存檔須按兩次（第二次才覆蓋） */
+async function titleStart(btn,tut){
+  if(!WORLD_DONE)toast('研墨鋪紙中，請稍候……');await worldReady();
+  if(readSave()&&!btn.dataset.ok){
+    for(const [b,t] of [[$('t-new'),'新入江湖'],[$('t-tut'),'入門指引']]){delete b.dataset.ok;b.textContent=t}
+    btn.dataset.ok=1;btn.textContent='已有存檔，再按一次將覆蓋舊檔';return}
+  delete btn.dataset.ok;btn.textContent=tut?'入門指引':'新入江湖';
+  TUTMODE=tut?1:0;$('t-cre-h').textContent=tut?'入門指引':'初入江湖';$('t-go').textContent=tut?'入無名村':'仗劍而行';
+  $('t-box').hidden=true;$('t-create').hidden=false;$('t-name').focus();$('t-name').select();
+}
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
   resize();refreshTitle();
-  $('t-new').onclick=async()=>{if(!WORLD_DONE)toast('研墨鋪紙中，請稍候……');await worldReady();
-    if(readSave()&&!$('t-new').dataset.ok){$('t-new').dataset.ok=1;$('t-new').textContent='已有存檔，再按一次將覆蓋舊檔';return}
-    delete $('t-new').dataset.ok;$('t-new').textContent='新入江湖';$('t-box').hidden=true;$('t-create').hidden=false;$('t-name').focus();$('t-name').select()};
+  $('t-new').onclick=()=>titleStart($('t-new'),0);
+  $('t-tut').onclick=()=>titleStart($('t-tut'),1);
   $('t-back').onclick=()=>{$('t-create').hidden=true;$('t-box').hidden=false};
   $('sx-m').onclick=()=>setSex('m');$('sx-f').onclick=()=>setSex('f');
-  $('t-go').onclick=async()=>{if(G.busy)return;G.busy=true;const name=($('t-name').value||'').trim().slice(0,6)||'無名';await worldReady();await newGame(name,SEX)};
+  $('t-go').onclick=async()=>{if(G.busy)return;G.busy=true;const name=($('t-name').value||'').trim().slice(0,6)||'無名';await worldReady();if(TUTMODE)await tutGame(name,SEX);else await newGame(name,SEX)};
   $('t-cont').onclick=async()=>{if(G.busy)return;G.busy=true;if(!WORLD_DONE)toast('研墨鋪紙中，請稍候……');await worldReady();await continueGame()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});addEventListener('pagehide',()=>autosave());
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in SC)delete SC[k];if(G.mode==='title')paintTitle()});
