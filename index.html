@@ -1456,7 +1456,7 @@ function buildScene(id){
   /* NPC 站位安全檢查：不嵌進牆樹、不壓出生點、不疊在一起、四周要有路可走；不合格就挪到最近的合格處 */
   R=reachMap(S,sp0.x,sp0.y);
   const npcBad=(a,b)=>Math.hypot(a-sp0.x,b-sp0.y)<40||S.npcs.some(o=>Math.hypot(a-o.x,b-o.y)<30);
-  for(const n of NPCS)if(n.loc===id){const p=typeof n.at==='string'?S.anch[n.at]:n.at;if(!p)continue;let x=p[0]*ST,y=p[1]*ST;
+  for(const n of NPCS)if(n.loc===id&&!(n.comp&&G.flags&&G.flags.comp===n.comp)){const p=typeof n.at==='string'?S.anch[n.at]:n.at;if(!p)continue;let x=p[0]*ST,y=p[1]*ST;
     if(R&&(sceneSolid(S,x,y)||!R.near(x,y,30)||npcBad(x,y))){let bd=1e9,bx=x,by=y;
       for(let gy=0;gy<R.H;gy++)for(let gx=0;gx<R.W;gx++){if(!R.m[gy*R.W+gx])continue;const a=gx*R.st,b=gy*R.st,d=Math.hypot(a-x,b-y);
         if(d>=bd||npcBad(a,b)||!(R.at(a-20,b)&&R.at(a+20,b)&&R.at(a,b-20)&&R.at(a,b+20)))continue;bd=d;bx=a;by=b}
@@ -1581,6 +1581,7 @@ function drawEnt(c,e){
   if(e.k==='spr'){c.save();c.translate(e.x,e.y);c.scale(e.s,e.s);c.drawImage(e.img,-e.ox,-e.oy);c.restore()}
   else if(e.k==='npc'){const n=e.n;drawPerson(c,n.x,n.y,{rb:n.look.rb,hr:n.look.hr,wp:n.look.wp,sc:n.look.sc,fl:Math.sin(n.ph)>0?1:-1,t:TIME,z:1});
     const mk=npcMark(n);if(mk){c.save();c.font='bold 17px '+FONT_T;c.textAlign='center';c.textBaseline='middle';c.fillStyle=mk==='!'?'#b0322b':'#a87a2c';c.lineWidth=3;c.strokeStyle='#f4ecd6';const yy=n.y-52+Math.sin(TIME*4)*2;c.strokeText(mk==='!'?'！':'？',n.x,yy);c.fillText(mk==='!'?'！':'？',n.x,yy);c.restore()}}
+  else if(e.k==='comp')drawCompField(c,e.f);
   else if(e.k==='me'){const p=G.p,mv=axis(),o={rb:p.sex==='f'?'#8a3a5a':'#2f4a6a',hr:p.sex==='f'?'long':'bun',wp:'sword',fl:p.dir,t:WALK,mv:mv.x||mv.y,up:p.fy<-.5&&!p.fx};if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y,o)}
   else if(e.k==='foe'){const w=e.w,f=FOES[w.foe],sc=w.boss?1.35:1;
     if(f.k==='man')drawPerson(c,w.x,w.y,{rb:f.rb,hr:f.hr,wp:f.wp,fl:w.fl||1,t:TIME,mv:1,sc});else drawBeast(c,w.x,w.y,f.k,{rb:f.rb,fl:w.fl||1,t:TIME,mv:1,sc});
@@ -1601,7 +1602,7 @@ function render(){
     const sx=Math.max(0,CAM.x),sy=Math.max(0,CAM.y),ex=Math.min(mw,CAM.x+vw),ey=Math.min(mh,CAM.y+vh);
     c.drawImage(S.img,sx,sy,ex-sx,ey-sy,sx,sy,ex-sx,ey-sy);
     const es=[];for(const s of S.spr)if(s.x>CAM.x-160&&s.x<CAM.x+vw+160&&s.y>CAM.y-40&&s.y<CAM.y+vh+260)es.push({y:s.y,k:'spr',x:s.x,s:s.s,img:s.img,ox:s.ox,oy:s.oy});
-    S.npcs.forEach(n=>es.push({y:n.y,k:'npc',n}));if(S.foes)for(const w of S.foes)es.push({y:w.y,k:'foe',w});es.push({y:G.p.y,k:'me'});es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));tutDraw(c);
+    S.npcs.forEach(n=>es.push({y:n.y,k:'npc',n}));if(S.foes)for(const w of S.foes)es.push({y:w.y,k:'foe',w});es.push({y:G.p.y,k:'me'});{const cf=compFollow();if(cf)es.push({y:cf.y,k:'comp',f:cf})}es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));tutDraw(c);
   }
 }
 function updateHint(){
@@ -1719,6 +1720,7 @@ async function completeQuest(id,n){
 }
 async function chat(n){const i=G.flags['l_'+n.id]|0;G.flags['l_'+n.id]=i+1;await say(n.n,n.lines[i%n.lines.length])}
 async function npcTalk(n){
+  if(n.comp)return compTalk(n); /* 同伴（p19_comp.js） */
   if(n.tut)return tutTalk(n); /* 入門指引：守村老叟自成一套對話（p18d_tutstory.js） */
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st!=='active'||(q.to||q.giver)!==n.id)continue;
     if(q.kind==='talk'||qReady(id)){const ok=await completeQuest(id,n);if(ok||q.kind==='duel')return}}
@@ -1868,7 +1870,7 @@ function openMenu(tab){
     const p=G.p,s=stat(),n=Object.keys(SECTS).filter(k=>p.seals.includes(k));
     return'<div class="grid2"><div><h3>'+esc(p.name)+'</h3><div class="stat"><span class="k">等級</span><span>'+p.lv+'</span><span class="k">歷練</span><span>'+p.exp+' / '+need(p.lv)+'</span><span class="k">氣血</span><span>'+Math.ceil(p.hp)+' / '+s.mhp+'</span><span class="k">內力</span><span>'+Math.ceil(p.mp)+' / '+s.mmp+'</span><span class="k">攻擊</span><span>'+s.atk+'</span><span class="k">防禦</span><span>'+s.df+'</span><span class="k">身法</span><span>'+s.spd+'</span><span class="k">銀兩</span><span>'+p.gold+' 兩</span></div>'+ptBox()+'</div>'+
       '<div><h3>身分</h3><div class="stat"><span class="k">門派</span><span>'+(p.sect?SECTS[p.sect].n:'無門無派')+'</span><span class="k">兵器</span><span>'+enhName(p.wpn)+'</span><span class="k">衣甲</span><span>'+enhName(p.arm)+'</span><span class="k">所在</span><span>'+(G.loc?locName(G.loc):REG[LASTREG||'zhongyuan'].n)+'</span><span class="k">歸處</span><span>'+LOCS[G.home].n+'</span></div>'+
-      '<h3 style="margin-top:12px">名門印信　'+n.length+'/'+Object.keys(SECTS).length+'</h3><div>'+Object.keys(SECTS).map(k=>'<span style="display:inline-block;margin:2px 6px 2px 0;padding:0 6px;border:1px solid '+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+';color:'+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+'">'+SECTS[k].n+'</span>').join('')+'</div></div></div>';
+      '<h3 style="margin-top:12px">名門印信　'+n.length+'/'+Object.keys(SECTS).length+'</h3><div>'+Object.keys(SECTS).map(k=>'<span style="display:inline-block;margin:2px 6px 2px 0;padding:0 6px;border:1px solid '+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+';color:'+(p.seals.includes(k)?'var(--seal)':'var(--ink3)')+'">'+SECTS[k].n+'</span>').join('')+'</div>'+compBlock()+'</div></div>';
   }
   function invBody(){
     const p=G.p,ids=Object.keys(p.inv),order=['med','pill','manual','wpn','arm','herb','good','misc','seal'];let html='<div class="k">身上裝備：'+enhName(p.wpn)+'（攻+'+enhV(p.wpn,'atk')+'）　'+enhName(p.arm)+'（防+'+enhV(p.arm,'df')+'）</div>';
@@ -1923,7 +1925,8 @@ function openMenu(tab){
     tutMenuHl(el,cur);
   }
   el.onclick=async e=>{
-    const b=e.target.closest('[data-tab],[data-x],[data-use],[data-trav],[data-sys],[data-snd],[data-pt]');if(!b)return;const d=b.dataset;
+    const b=e.target.closest('[data-tab],[data-x],[data-use],[data-trav],[data-sys],[data-snd],[data-pt],[data-comp]');if(!b)return;const d=b.dataset;
+    if(d.comp){compLeave();const sc=$('mb').scrollTop;render();$('mb').scrollTop=sc;return}
     if(d.snd){sndToggle(d.snd);return}
     if(d.pt){const sc=$('mb').scrollTop;
       if(d.pt==='reset'){if(!rsArm){rsArm=1}else{rsArm=0;const r=respec();if(r==='ok'){toast('散功重修，屬性點盡數收回');sfx('learn')}else toast(r==='gold'?'銀兩不足':'尚無已投之點')}}
@@ -2067,7 +2070,7 @@ function bdraw(ts){
   const c=BT.cx,w=BT.w,h=BT.h,now=performance.now();c.setTransform(DPR,0,0,DPR,0,0);
   const sx=BT.shake>.2?(Math.random()-.5)*BT.shake:0,sy=BT.shake>.2?(Math.random()-.5)*BT.shake:0;BT.shake*=.86;
   c.save();c.translate(sx,sy);c.drawImage(BT.bg,0,0,w,h);
-  drawActor(c,'e',now);drawActor(c,'p',now);drawFx(c,now);c.restore();
+  drawActor(c,'e',now);drawCompBT(c,now);drawActor(c,'p',now);drawFx(c,now);c.restore();
 }
 /* ===== 戰鬥：回合制，battle(foeId,lv,{boss,duel}) -> 'win'|'lose'|'flee' ===== */
 const rf=()=>.88+Math.random()*.24;
@@ -2078,6 +2081,7 @@ async function battle(foeId,lv,opt){
   const el=$('battle'),log=$('b-log'),acts=$('b-acts'),sub=$('b-sub');
   const E={hp:F.hp,mhp:F.hp,stun:0,psn:0,psd:0,charge:0,turn:0,spd:Math.round(8+lv*.9+(F.k==='wolf'||F.k==='tiger'?3:0)+(F.boss?2:0))};
   const P={guard:0,gk:0,psn:0};
+  const CI=(opt.duel||opt.spar||opt.hook)?null:compInfo();let cdn=0; /* 同伴：論劍、切磋、入門指引不帶 */
   let res='lose',mode='main',want=null,rows=[];
   const fade=async v=>{$('fade').style.opacity=v;await sleep(230)};
   const say2=(t,cls)=>{const d=document.createElement('div');d.textContent=t;if(cls)d.className=cls;log.appendChild(d);while(log.children.length>40)log.firstChild.remove();log.scrollTop=log.scrollHeight};
@@ -2086,7 +2090,7 @@ async function battle(foeId,lv,opt){
     $('b-en').innerHTML='<b>'+esc(F.n)+'</b> <span class="k">Lv.'+lv+'</span>'+(F.boss?' <span class="red">強敵</span>':'')+bar('',E.hp,E.mhp,Math.ceil(E.hp)+'/'+E.mhp)+
       '<div style="min-height:1.5em;font-size:13px">'+(E.stun?'<span class="red">暈眩</span> ':'')+(E.psn?'<span class="grn">中毒</span> ':'')+(E.charge?'<span class="red">蓄力</span>':'')+'</div>';
     $('b-pl').innerHTML='<b>'+esc(p.name)+'</b> <span class="k">Lv.'+p.lv+'</span>'+bar('',p.hp,s.mhp,Math.ceil(p.hp)+'/'+s.mhp)+bar('mp',p.mp,s.mmp,Math.ceil(p.mp)+'/'+s.mmp)+
-      '<div style="min-height:1.5em;font-size:13px">'+(P.guard?'<span class="grn">護體</span> ':'')+(P.psn?'<span class="red">中毒</span>':'')+'</div>';
+      '<div style="min-height:1.5em;font-size:13px">'+(P.guard?'<span class="grn">護體</span> ':'')+(P.psn?'<span class="red">中毒</span>':'')+(CI?' <span class="k">同行：'+esc(CI.n)+'</span>':'')+'</div>';
     hud();
   };
   /* --- 指令列 --- */
@@ -2166,6 +2170,20 @@ async function battle(foeId,lv,opt){
     if(sk.e==='guard'){P.guard=2;P.gk=sk.k;addFx({k:'shield',x:px,y:py-24*BT.sc,col:'#4a7a8a',dur:900});say2('出招之餘，守勢亦成，兩回合內所受傷害減少。','grn')}
     await back('p');upd();
   }
+  async function cTurn(){
+    if(!CI||E.hp<=0||p.hp<=0)return;
+    const dmg=m=>Math.max(1,Math.round(s.atk*m*rf()-F.df*.3));
+    const strike=async m=>{const D=BT.w*.2;await anim(170,u=>{BT.cOx=D*Math.sin(u*1.5708)});sfx('slash');const d=dmg(m);foeHit({crit:false,d},'#3a5a6a',false);say2(CI.n+'出手，'+F.n+'受創 '+d+'。');await sleep(300);await anim(200,u=>{BT.cOx=D*(1-u)*Math.sin(1.5708)});BT.cOx=0};
+    cdn=Math.max(0,cdn-1);
+    if(CI.k==='sword')await strike(.55);
+    else if(CI.k==='heal'){
+      if(p.hp<s.mhp*.7&&cdn===0){const n=Math.round(Math.min(s.mhp-p.hp,s.mhp*.15));p.hp+=n;cdn=2;healFx(n);say2(CI.n+'飛針施治，你回復氣血 '+n+'。','grn');upd();await sleep(650)}
+      else await strike(.25)}
+    else if(CI.k==='guard')await strike(.35);
+    else if(CI.k==='poison'){
+      if(!E.psn&&Math.random()<.5){E.psn=3;E.psd=Math.max(2,Math.round(s.atk*.22));say2(CI.n+'撥弦，'+F.n+'中了劇毒。','grn');addFx({k:'drop',x0:BT.pp.x-BT.w*.13,y0:BT.pp.y-40,x1:BT.ep.x,y1:BT.ep.y-40,n:6,col:'#4a7a3a',dur:700});upd();await sleep(650)}
+      else{say2(CI.n+'指下琴音不絕，擾得'+F.n+'心神不寧。');await sleep(350)}}
+  }
   async function eTurn(){
     if(E.psn>0){E.psn--;const d=E.psd;E.hp=Math.max(0,E.hp-d);say2(F.n+'毒發，氣血損 '+d+'。','grn');BT.A.e.hit=performance.now();addFx({k:'num',x:BT.ep.x,y:BT.ep.y-40*BT.sc,txt:d,col:'#4a7a3a',dur:800});upd();await sleep(450);if(E.hp<=0)return}
     if(E.stun>0){E.stun--;say2(F.n+'尚在暈眩，無力出手。');upd();await sleep(450);return}
@@ -2179,7 +2197,7 @@ async function battle(foeId,lv,opt){
     const dodge=clamp(.04+(s.spd-E.spd)*.012,0,.3);
     if(!heavy&&Math.random()<dodge){say2('你側身一閃，避開了這一擊。','grn');sfx('dodge');addFx({k:'num',x:BT.pp.x,y:BT.pp.y-60*BT.sc,txt:'閃',col:'#3d7a52',dur:700})}
     else{
-      const raw=F.at*(heavy?1.9:1)*rf();let d=Math.max(1,Math.round(Math.max(raw*.2,raw-s.df*.6))); /* 至少承受兩成，防禦堆再高也不致刀槍不入 */if(P.guard>0)d=Math.max(1,Math.round(d*(1-P.gk)));
+      const raw=F.at*(heavy?1.9:1)*rf();let d=Math.max(1,Math.round(Math.max(raw*.2,raw-s.df*.6))); /* 至少承受兩成，防禦堆再高也不致刀槍不入 */if(P.guard>0)d=Math.max(1,Math.round(d*(1-P.gk)));if(CI&&CI.k==='guard')d=Math.max(1,Math.round(d*.75));
       plHit(d,heavy);say2('你受傷 '+d+'。'+(P.guard>0?'（護體減傷）':''),'red');
       if(F.po&&!P.psn&&p.hp>0&&Math.random()<.4){P.psn=3;say2('你中毒了！毒發時氣血漸損，可服解毒散。','red')}
     }
@@ -2189,7 +2207,7 @@ async function battle(foeId,lv,opt){
   G.busy=true;G.inBattle=true;
   try{
     sfx(F.boss?'boss':'encounter');await fade(1);
-    BT.F=F;BT.fx=[];BT.shake=0;BT.theme=opt.theme||(opt.duel?'arena':battleTheme());BT.seed=ri(1,99999);
+    BT.F=F;BT.fx=[];BT.shake=0;BT.comp=CI;BT.cOx=0;BT.theme=opt.theme||(opt.duel?'arena':battleTheme());BT.seed=ri(1,99999);
     for(const k of['p','e']){const a=BT.A[k];a.ox=a.oy=a.rot=0;a.al=1;a.hit=-1e9}
     log.innerHTML='';sub.hidden=true;acts.innerHTML='';el.hidden=false;BT.on=true;bsize();cancelAnimationFrame(BT.raf);BT.raf=requestAnimationFrame(bdraw);
     uiPush(h);upd();
@@ -2200,6 +2218,7 @@ async function battle(foeId,lv,opt){
       upd();const a=await cmd();const r=await pTurn(a);upd();
       if(r==='end')break;
       if(E.hp<=0){res='win';break}
+      await cTurn();if(E.hp<=0){res='win';break}
       await eTurn();
       if(E.hp<=0){res='win';break}
       if(p.hp<=0){res='lose';break}
@@ -2223,7 +2242,7 @@ async function battle(foeId,lv,opt){
     }else await sleep(300);
   }catch(e){console.error(e);res='flee'}
   uiPop(h);want=null;
-  await fade(1);el.hidden=true;sub.hidden=true;BT.on=false;cancelAnimationFrame(BT.raf);G.inBattle=false;G.busy=prevBusy;hud();await fade(0);
+  await fade(1);el.hidden=true;sub.hidden=true;BT.on=false;BT.comp=null;cancelAnimationFrame(BT.raf);G.inBattle=false;G.busy=prevBusy;hud();await fade(0);
   return res;
 }
 /* ===== 音樂：Web Audio 即時合成引擎（核心） ===== */
@@ -2816,8 +2835,13 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.7';
+const GAME_VER='1.8';
 const CHANGELOG=[
+ {v:'1.8',d:'2026/12/13',t:'同伴',a:[
+  ['新','新增 4 位可結伴的同伴：開封柳青鋒（劍客，6 級）、杭州蘇杏（遊醫，8 級）、襄陽鐵山（護院力士，10 級）、桂林白孤（琴師，12 級）。與其交談、達到等級即可邀請同行，同時只能帶一位。'],
+  ['新','戰鬥中你出手後，同伴自動行動：劍客出劍助攻；遊醫在你氣血低於七成時施針療傷，平時輕擊；力士替你擋下四分之一傷害並反擊；琴師有機會使敵人中毒。論劍與切磋不帶同伴。'],
+  ['新','同伴會跟在你身後走，戰鬥畫面也站在你後方。囊中「狀態」頁最下方新增「同行」區，可請同伴暫別，他會回到原城。'],
+  ['新','同伴強度隨你的攻擊力成長，不必另外養成；舊存檔照常可用。「指南」頁補上同伴一節。']]},
  {v:'1.7',d:'2026/12/12',t:'入門指引',a:[
   ['新','入門指引：標題畫面多了「入門指引」。點下去即開新檔，從「無名村」學起——與守村老叟交談接任務、翻任務簿、出村到後山荒野驅犬、受傷後服藥、領賞後研讀《入門劍式圖解》習得第一門武功、與老叟切磋，最後下山進落霞村。指引文字用文言，並寫明確切的按鍵或按鈕。'],
   ['新','教學中有三處提示：畫面上方的目標列（隨進度自動更新）、行囊裡會閃動該點的分頁或物品、戰鬥中閃動該按的按鈕，並在戰鬥紀錄寫下金色提示。'],
@@ -3952,11 +3976,83 @@ function guideBody(){
     '野外偶有「奇遇」，怎麼選，結果不同；茶棚與說書常透露隱祕之地的線索，記在「奇遇錄」。'])+
   sec('門派與論劍',[
     '入門派須先過試煉，試煉授「印信」；集齊五派印信，可登論劍臺。'])+
+  sec('同伴',[
+    '開封柳青鋒（劍客，6 級）、杭州蘇杏（遊醫，8 級）、襄陽鐵山（力士，10 級）、桂林白孤（琴師，12 級）可結伴，與其交談即可邀請；同時只能帶一位。',
+    '戰鬥中，你出手後同伴自動行動：劍客助攻、遊醫在你氣血偏低時施針、力士擋傷並反擊、琴師施毒。論劍與切磋不帶同伴。',
+    '想換人：行囊「狀態」頁最下方按「請某某暫別」，他會回原城，再去找另一位。'])+
   sec('存檔',[
     '遊戲會自動存檔（出入城鎮、完成任務、離開頁面時）；「設定」頁可立即存檔。',
     '換裝置，或瀏覽器清除資料之前，務必先到標題畫面或「設定」頁複製「存檔碼」（JH1-…）收好，貼回即可還原。',
     '想重學新手教學：標題畫面點「入門指引」，會開新檔覆蓋現有存檔，請先備份存檔碼。'])+
   '</div>';
+}
+/* ===== 同伴（v1.8）：資料與招攬 ===== */
+const COMPS={
+liu:{n:'柳青鋒',t:'劍客',loc:'kaifeng',at:'nD',lv:6,look:{rb:'#7a4a3a',hr:'bun',wp:'sword'},k:'sword',
+  d:'每回合出劍助攻。',hi:'在下柳青鋒，浪跡江湖，只認手中一柄劍。見少俠劍意不凡，倒想同行一段。',
+  q:'少俠欲邀在下同行？江湖路遠，劍可替你開路。',ok:'好！從今日起，柳某的劍，便與少俠同進退。',no:'也好，來日方長。'},
+su:{n:'蘇杏',t:'遊醫',loc:'hangzhou',at:'nA',lv:8,look:{rb:'#6a8a6a',hr:'long',wp:'bag'},k:'heal',
+  d:'氣血過低時施針療傷，平時出手甚輕。',hi:'小女子蘇杏，採藥行醫，見過太多死在半路的人。少俠若不嫌我拖累，我願隨行救人。',
+  q:'少俠肯帶我同行？我的針，專救傷口。',ok:'那便說定了。傷了儘管說，我的針從不離身。',no:'好，我再多採幾味藥。'},
+tie:{n:'鐵山',t:'護院力士',loc:'xiangyang',at:'plaza',lv:10,look:{rb:'#5a4a3a',hr:'turban',wp:'staff'},k:'guard',
+  d:'替你擋下四分之一的傷害，並出手反擊。',hi:'俺是鐵山，在襄陽護院十年。力氣有的是，就是缺個值得跟的人。',
+  q:'少俠要帶俺走？俺這身板，替你擋刀。',ok:'痛快！往後有俺在，誰也別想傷你。',no:'行，等少俠想好了再來。'},
+bai:{n:'白孤',t:'琴師',loc:'guilin',at:'eR',lv:12,look:{rb:'#5a5a7a',hr:'scarf',wp:'fan'},k:'poison',
+  d:'撥弦施毒，使敵人中毒、氣血漸損。',hi:'在下白孤，以琴為名，以毒為實。江湖上的人，聽曲之前，總不知道自己已經中了招。',
+  q:'少俠敢與在下同行嗎？',ok:'有趣。這一路，且奏一曲。',no:'無妨，琴還在，人也還在。'}
+};
+const compId=()=>{const c=G.flags&&G.flags.comp;return c&&COMPS[c]?c:''};
+const compInfo=()=>{const c=compId();return c?COMPS[c]:null};
+for(const id in COMPS){const c=COMPS[id];
+  NPCS.push({id:'comp_'+id,loc:c.loc,n:c.n,at:c.at,look:c.look,lines:[c.hi],comp:id})}
+/* 場景有快取（SC）：同伴加入／暫別時刪掉該城快取，下次進城依旗標重組（buildScene 會略過同行者） */
+async function compTalk(n){
+  const id=n.comp,c=COMPS[id],p=G.p;
+  if(compId()===id)return;
+  if(compId()){await say(n.n,'少俠身邊已有「'+compInfo().n+'」同行。若要換人，請先到行囊「狀態」頁請他暫別。');return}
+  if(p.lv<c.lv){await say(n.n,c.hi);await say(n.n,'不過少俠火候尚淺，待到 '+c.lv+' 級再來，在下才放心同行。');return}
+  await say(n.n,c.hi);
+  const i=await ask(n.n,c.q+'\n（'+c.t+'：'+c.d+'同時只能帶一位同伴。）',['請他同行','改日再說']);
+  if(i!==0){await say(n.n,c.no);return}
+  G.flags.comp=id;G.flags['comp_'+id]=(G.flags['comp_'+id]|0)+1;
+  await say(n.n,c.ok);toast(c.n+'加入同行');sfx('learn');
+  if(typeof compReset==='function')compReset();
+  if(!G.flags.comph_1){G.flags.comph_1=1;await say('','〔同伴〕戰鬥時，同伴會在你出手後自行行動。想請他暫別，到行囊「狀態」頁最下方。')}
+  if(typeof autosave==='function')autosave();
+  /* 場景中的這位 NPC 立刻消失 */
+  delete SC[c.loc];
+  if(S&&S.npcs){const k=S.npcs.findIndex(x=>x.comp===id);if(k>=0)S.npcs.splice(k,1)}
+}
+function compLeave(){
+  const c=compInfo();if(!c)return;G.flags.comp='';toast(c.n+'暫別，回'+(LOCS[c.loc]?LOCS[c.loc].n:'原處')+'去了');
+  delete SC[c.loc];if(typeof compReset==='function')compReset();if(typeof autosave==='function')autosave();
+}
+/* ===== 同伴（v1.8）：跟隨繪製、戰鬥畫面、狀態頁區塊 ===== */
+let CTR=[];
+function compReset(){CTR=[]}
+/* 場景中跟在玩家身後：記錄走過的足跡，取約 26px 之前的點；傳送／換場景（距離驟變）則重設 */
+function compFollow(){
+  const c=compInfo();if(!c||G.mode!=='scene'||!S)return null;const p=G.p,l=CTR[CTR.length-1];
+  if(l&&dist(l.x,l.y,p.x,p.y)>90)CTR=[];
+  if(!CTR.length||dist(CTR[CTR.length-1].x,CTR[CTR.length-1].y,p.x,p.y)>3)CTR.push({x:p.x,y:p.y});
+  if(CTR.length>80)CTR.shift();
+  let acc=0,pt=null;for(let i=CTR.length-1;i>0;i--){acc+=dist(CTR[i].x,CTR[i].y,CTR[i-1].x,CTR[i-1].y);if(acc>=26){pt=CTR[i-1];break}}
+  if(!pt)pt={x:p.x-18*(p.dir||1),y:p.y+2};
+  return{x:pt.x,y:pt.y,fl:p.x>=pt.x?1:-1,mv:dist(pt.x,pt.y,p.x,p.y)>10};
+}
+function drawCompField(c,f){const ci=compInfo();if(!ci)return;drawPerson(c,f.x,f.y,{rb:ci.look.rb,hr:ci.look.hr,wp:ci.look.wp,fl:f.fl,t:WALK,mv:f.mv,z:1})}
+/* 戰鬥畫面：同伴站在玩家後方偏左 */
+function drawCompBT(c,now){
+  if(!BT.comp)return;const o=BT.comp,x=BT.pp.x-BT.w*.13+(BT.cOx||0),y=BT.pp.y-BT.h*.12+Math.sin(now/560+.8)*1.5;
+  drawPerson(c,x,y,{rb:o.look.rb,hr:o.look.hr,wp:o.look.wp,fl:1,t:now/1000,sc:BT.sc*.9});
+}
+/* 行囊「狀態」頁最下方：同行區塊 */
+function compBlock(){
+  const ci=compInfo();
+  if(!ci){const got=Object.keys(COMPS).filter(k=>(G.flags['comp_'+k]|0)>0).length;
+    return'<h3 style="margin-top:12px">同行</h3><div class="k">尚無同伴。江湖上有 '+Object.keys(COMPS).length+' 位可結伴之人，散在各城'+(got?'（已結識 '+got+' 位）':'')+'。</div>'}
+  return'<h3 style="margin-top:12px">同行</h3><div class="item"><span><b>'+esc(ci.n)+'</b>　<span class="k">'+esc(ci.t)+'</span><small>'+esc(ci.d)+'</small></span></div>'+
+    '<button class="btn" data-comp="leave" style="margin-top:4px;min-height:36px">請'+esc(ci.n)+'暫別</button>';
 }
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
