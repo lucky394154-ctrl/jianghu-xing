@@ -120,7 +120,14 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
 .tg{display:inline-block;min-width:1.6em;text-align:center;font-size:12.5px;line-height:1.35;padding:0 .25em;margin-right:.5em;border:1px solid currentColor;border-radius:2px;vertical-align:1px}.tg.n{color:var(--seal)}.tg.c{color:var(--gold)}.tg.f{color:var(--jade)}
 #code{z-index:55}
 #code textarea{display:block;width:100%;height:9.5em;resize:none;padding:.5em .6em;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:2px;-webkit-user-select:text;user-select:text;touch-action:pan-y}
-#t-code{font-size:17px;padding:.4em 1em;min-height:40px}
+#t-code,#t-cloud{font-size:17px;padding:.4em 1em;min-height:40px}
+/* 雲端存檔（1.9） */
+#cloud{z-index:56}#cloud>.panel{width:min(580px,100%)}
+.cl-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.cl-card{border:1.5px solid var(--ink3);padding:8px 10px;background:var(--paper2);min-width:0;word-break:break-all}
+.cl-card h4{font-family:var(--f-title);font-weight:400;font-size:18px;letter-spacing:.1em;color:var(--seal);margin-bottom:2px}
+.cl-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}.cl-btns .btn{text-align:left}
+.cl-btns small{display:block;font-size:13px;opacity:.85;line-height:1.5;letter-spacing:0}
 #b-snd.off,#t-snd.off{opacity:.6}
 #t-snd{align-self:flex-start;font-size:15px;padding:.3em .9em;min-height:36px}
 .snd-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
@@ -135,7 +142,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
 #b-log .tutl{color:var(--gold);font-weight:700}
 .gd h4{font-family:var(--f-title);font-weight:400;font-size:19px;letter-spacing:.1em;color:var(--seal);margin:14px 0 4px;border-bottom:1px solid var(--ink3);padding-bottom:2px}
 .gd p,.gd li{font-size:15px;line-height:1.7}.gd ul{margin:2px 0 4px;padding-left:1.3em}.gd li{margin:2px 0}.gd .kb{display:inline-block;min-width:1.5em;text-align:center;padding:0 .35em;border:1px solid var(--ink3);border-radius:2px;font-size:13px;line-height:1.45;background:var(--paper2)}
-@media (max-width:640px){.grid2{grid-template-columns:1fr}#b-ui{grid-template-columns:1fr}#b-log{height:76px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}.cl-two{grid-template-columns:1fr}#b-ui{grid-template-columns:1fr}#b-log{height:76px}
  #hud-l{width:150px;padding:6px 9px}#h-where{display:none}#h-quest{top:104px;max-width:160px}#t-h h1{font-size:clamp(56px,20vw,100px)}
  #tutbar{left:10px;right:10px;top:auto;bottom:190px}}
 @media (prefers-reduced-motion:reduce){#banner.show,.tt{animation-duration:.01s}}
@@ -161,6 +168,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
  <div id="menu" class="modal" hidden></div>
  <div id="shop" class="modal" hidden></div>
  <div id="code" class="modal" hidden></div>
+ <div id="cloud" class="modal" hidden></div>
  <div id="battle" hidden>
   <div id="b-stage"><canvas id="bcv"></canvas>
   <div id="b-en" class="panel binfo"></div><div id="b-pl" class="panel binfo"></div>
@@ -176,6 +184,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
     <button id="t-new" class="btn">新入江湖</button>
     <button id="t-cont" class="btn" hidden>續前緣</button>
     <button id="t-code" class="btn">存檔碼</button>
+    <button id="t-cloud" class="btn" hidden>雲端存檔</button>
     <p class="t-tip">鍵盤：方向鍵或 WASD 行走，空白鍵或 E 相問、入城，Esc 或 Tab 開行囊。<br>手機：左下搖桿行走，右下「問」字互動，右上「囊」開行囊。</p>
     <button id="t-snd" class="btn">樂聲：點擊開啟</button>
    </div>
@@ -1911,7 +1920,7 @@ function openMenu(tab){
       else{const c2=tcost(best);info.innerHTML='前往「'+esc(LOCS[best].n)+'」（'+REG[LOCS[best].r].n+'），路資 '+c2+' 兩　<button class="btn seal" data-trav="'+best+'" style="min-height:34px">快馬啟程</button>'}};
   }
   function sysBody(){
-    return'<h3>行程</h3><div class="row2" style="flex-wrap:wrap"><button class="btn" data-sys="save">立即存檔</button><button class="btn" data-sys="code">存檔碼</button><button class="btn" data-sys="title">回到標題</button><button class="btn" data-sys="wipe" id="wipeb">清除存檔</button></div>'+
+    return'<h3>行程</h3><div class="row2" style="flex-wrap:wrap"><button class="btn" data-sys="save">立即存檔</button><button class="btn" data-sys="code">存檔碼</button><button class="btn" data-sys="title">回到標題</button><button class="btn" data-sys="wipe" id="wipeb">清除存檔</button></div>'+cloudSysBlock()+
       '<h3 style="margin-top:14px">樂聲</h3><div class="snd-row"><button class="btn" data-snd="on"></button><button class="btn" data-snd="sfx"></button></div><div class="snd-row"><span class="k">音量</span><input id="snd-vol" type="range" min="0" max="100" step="5" aria-label="音量"></div><p class="k">首次須點一下畫面，瀏覽器才肯出聲。樂聲為即時合成之國樂，各地、城鎮、戰鬥曲調各異。</p>'+
       '<h3 style="margin-top:14px">操作</h3><p class="k">鍵盤：方向鍵／WASD 行走；空白鍵、Enter 或 E 互動；Esc、Tab 或 I 開關行囊；戰鬥中可按數字鍵。習得輕功後，行走時按住 Shift 疾行。<br>手機：左下搖桿行走，右下「問」字互動，右上「囊」開行囊。習得輕功後，「問」字上方多一個「輕」字，點一下開啟疾行，再點一下收功。</p>'+
       '<h3 style="margin-top:14px">江湖提點</h3><p class="k">① 頭上有紅「！」者可接任務，金「？」者可交差。② 各地特產價賤，運到稀缺之地可獲利；詳見商舖價籤。③ 入門派須先過試煉，試煉授「印信」，集齊五派印信可登論劍臺。④ 野外遇強敵可逃走，傷重回客棧歇息。 ⑤ 行路途中偶有「奇遇」，可自行抉擇；茶棚說書、路人閒談常透露隱祕之地的線索，探明之處會記入「奇遇錄」並於輿圖留下朱印。</p>';
@@ -1936,6 +1945,7 @@ function openMenu(tab){
     if(d.tab){cur=d.tab;return render()}
     if(d.use){const sc=$('mb').scrollTop;useItem(d.use);render();$('mb').scrollTop=sc;return}
     if(d.trav){const cost=tcost(d.trav);if(G.p.gold<cost){toast('路資不足');return}close();G.p.gold-=cost;await fastTravel(d.trav);return}
+    if(d.sys==='cloud'){cloudOpen();return}
     if(d.sys==='save'){if(typeof saveGame==='function')saveGame(true);return}
     if(d.sys==='code'){openCode('game');return}
     if(d.sys==='title'){close();if(typeof saveGame==='function')saveGame(false);if(typeof toTitle==='function')toTitle();return}
@@ -2835,8 +2845,13 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.8';
+const GAME_VER='1.9';
 const CHANGELOG=[
+ {v:'1.9',d:'2026/12/17',t:'雲端存檔',a:[
+  ['新','標題畫面新增「雲端存檔」：用 Google 帳號登入後，存檔自動同步到雲端，換瀏覽器、換手機登入就能接著玩。不登入也能照常玩，原本的本機存檔與存檔碼完全不變。'],
+  ['新','兩份存檔不一致時（例如在別台裝置玩過），會並排顯示雲端與本機的角色、等級、遊歷時間，請你選一份；被取代的本機存檔先備份，被覆蓋的雲端存檔也留一份，不會默默蓋掉你的進度。'],
+  ['新','「設定」頁新增「雲端存檔」區塊，可立即同步、登出，或刪除自己的雲端存檔。登入前會說明上傳哪些資料；LINE、Instagram 等 App 內建瀏覽器無法登入 Google，頁面會提示改用 Chrome 或 Safari。'],
+  ['新','新增遊戲管理頁（僅管理員能看到資料）：列出雲端玩家與等級，可清除多餘的雲端帳號。「指南」頁補上雲端存檔一節。']]},
  {v:'1.8',d:'2026/12/13',t:'同伴',a:[
   ['新','新增 4 位可結伴的同伴：開封柳青鋒（劍客，6 級）、杭州蘇杏（遊醫，8 級）、襄陽鐵山（護院力士，10 級）、桂林白孤（琴師，12 級）。與其交談、達到等級即可邀請同行，同時只能帶一位。'],
   ['新','戰鬥中你出手後，同伴自動行動：劍客出劍助攻；遊醫在你氣血低於七成時施針療傷，平時輕擊；力士替你擋下四分之一傷害並反擊；琴師有機會使敵人中毒。論劍與切磋不帶同伴。'],
@@ -3980,6 +3995,10 @@ function guideBody(){
     '開封柳青鋒（劍客，6 級）、杭州蘇杏（遊醫，8 級）、襄陽鐵山（力士，10 級）、桂林白孤（琴師，12 級）可結伴，與其交談即可邀請；同時只能帶一位。',
     '戰鬥中，你出手後同伴自動行動：劍客助攻、遊醫在你氣血偏低時施針、力士擋傷並反擊、琴師施毒。論劍與切磋不帶同伴。',
     '想換人：行囊「狀態」頁最下方按「請某某暫別」，他會回原城，再去找另一位。'])+
+  sec('雲端存檔',[
+    '標題畫面按「Google 雲端存檔」，用 Google 登入後，存檔會自動同步到雲端。換瀏覽器、換手機，登入同一個帳號就能接著玩。',
+    '第一次登入時，若雲端與這個瀏覽器各有一份不同的存檔，會請你選一份；沒選的那份會被取代（被取代的本機存檔會先備份，被覆蓋的雲端存檔也會留一份）。',
+    '不登入也能照常玩。想停用，可在「設定→雲端存檔」登出，或刪除自己的雲端存檔（這個瀏覽器裡的存檔不受影響）。LINE、Instagram 等 App 內建的瀏覽器無法用 Google 登入，請改用 Chrome 或 Safari。'])+
   sec('存檔',[
     '遊戲會自動存檔（出入城鎮、完成任務、離開頁面時）；「設定」頁可立即存檔。',
     '換裝置，或瀏覽器清除資料之前，務必先到標題畫面或「設定」頁複製「存檔碼」（JH1-…）收好，貼回即可還原。',
@@ -4054,6 +4073,321 @@ function compBlock(){
   return'<h3 style="margin-top:12px">同行</h3><div class="item"><span><b>'+esc(ci.n)+'</b>　<span class="k">'+esc(ci.t)+'</span><small>'+esc(ci.d)+'</small></span></div>'+
     '<button class="btn" data-comp="leave" style="margin-top:4px;min-height:36px">請'+esc(ci.n)+'暫別</button>';
 }
+/* ===== 雲端存檔（v1.9）（一）Firebase 轉接層 =====
+   只管「登入／讀／寫／刪／列」。遊戲其餘部分只認這層的介面，所以測試時可由 window.__JH_CLOUD_TEST 換成模擬轉接層。
+   此檔與管理頁 admin.html 共用，不可使用遊戲全域（G、$、esc……）。
+   公開設定不是機密；資料靠 Firestore 安全規則（FIRESTORE_RULES.txt）保護。
+   介面：{kind,onAuth(cb)->off, signIn()->user|null, signOut(), get(uid)->doc|null,
+          put(uid,data,expectRev)->{ok:true}|{ok:false,conflict:true,cloud}, del(uid), list()->[doc+uid]}；user＝{uid,name,email} */
+const FB_CFG={apiKey:"AIzaSyDpY5F6BwauFVw8Vm3a3mo7Hm3lDpYxiks",authDomain:"jianghu-xing.firebaseapp.com",projectId:"jianghu-xing",storageBucket:"jianghu-xing.firebasestorage.app",messagingSenderId:"23284064018",appId:"1:23284064018:web:7469b0246975089e02ddcb"};
+const FB_VERS=['10.12.2','10.14.1'];
+let FB_AD=null;
+function cloudMakeAdapter(){
+  return FB_AD||(FB_AD=(async()=>{
+    if(window.__JH_CLOUD_TEST)return window.__JH_CLOUD_TEST();
+    let mod=null;
+    for(const v of FB_VERS){
+      const b='https://www.gstatic.com/firebasejs/'+v+'/';
+      try{mod=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);break}catch(e){mod=null}
+    }
+    if(!mod)throw new Error('sdk');
+    const [A,Au,F]=mod,app=A.initializeApp(FB_CFG),auth=Au.getAuth(app),db=F.initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
+    const prov=new Au.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+    const U=u=>u?{uid:u.uid,name:u.displayName||'',email:u.email||''}:null,ref=uid=>F.doc(db,'players',uid);
+    Au.getRedirectResult(auth).catch(()=>{}); /* 彈窗被擋、改走轉址登入時，回來要收結果 */
+    return{
+      kind:'firebase',
+      onAuth(cb){return Au.onAuthStateChanged(auth,u=>cb(U(u)))},
+      async signIn(){
+        try{const r=await Au.signInWithPopup(auth,prov);return U(r.user)}
+        catch(e){if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){await Au.signInWithRedirect(auth,prov);return null}throw e}
+      },
+      async signOut(){await Au.signOut(auth)},
+      async get(uid){const s=await F.getDoc(ref(uid));return s.exists()?s.data():null},
+      /* 讀版本＋寫入放在同一個交易裡（原子操作）：讀到之後若別台搶先寫了，交易會自動重來並看到新版本，不會蓋掉 */
+      put(uid,data,expectRev){
+        return F.runTransaction(db,async tx=>{
+          const s=await tx.get(ref(uid)),c=s.exists()?s.data():null;
+          if(c&&c.rev!==(expectRev||null))return{ok:false,conflict:true,cloud:c}; /* 別台裝置寫過：不盲蓋，交給上層詢問 */
+          const o=Object.assign({},data);
+          if(o.prev===undefined&&c&&typeof c.prev==='string'){o.prev=c.prev;if(typeof c.prevAt==='number')o.prevAt=c.prevAt} /* 保留上一份被覆蓋的備份 */
+          tx.set(ref(uid),o);return{ok:true};
+        });
+      },
+      async del(uid){await F.deleteDoc(ref(uid))},
+      async list(){const q=await F.getDocs(F.collection(db,'players'));return q.docs.map(d=>Object.assign({uid:d.id},d.data()))}
+    };
+  })().catch(e=>{FB_AD=null;throw e}));
+}
+/* 錯誤碼 → 白話 */
+function cloudErrMsg(e){
+  const c=String((e&&e.code)||'').replace(/^firestore\//,''),M={
+    'auth/popup-closed-by-user':'登入視窗被關掉了，沒有登入。',
+    'auth/cancelled-popup-request':'已有另一個登入視窗在進行。',
+    'auth/popup-blocked':'瀏覽器擋住了登入視窗，請允許彈出視窗後再試。',
+    'auth/unauthorized-domain':'這個網址尚未被授權登入（管理員要到 Firebase 加入授權網域）。',
+    'auth/network-request-failed':'連不上網路，請稍後再試。',
+    'auth/web-storage-unsupported':'此瀏覽器停用了網站儲存功能，無法登入。',
+    'auth/internal-error':'登入服務暫時出了問題，請稍後再試。',
+    'permission-denied':'沒有權限（雲端規則尚未設定，或登入已失效，請登出再登入）。',
+    'unavailable':'暫時連不上雲端，稍後會自動重試。',
+    'resource-exhausted':'雲端今日用量已滿，明天再試。',
+    'failed-precondition':'雲端資料庫尚未準備好。'};
+  return M[c]||'發生錯誤（'+(c||(e&&e.message)||'未知')+'）。';
+}
+/* App 內建瀏覽器（LINE、IG、FB……）Google 一律拒絕登入，要請玩家改用 Chrome／Safari */
+function cloudInApp(){try{return/Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)|WebView/i.test(navigator.userAgent||'')}catch(e){return false}}
+/* ===== 雲端存檔（二）同步邏輯 =====
+   原則：本機存檔永遠是主檔；雲端只是備份與換裝置用。本機存檔只在玩家明確選「用雲端」時才被取代，取代前先備份到 SAVEKEY+'_prev'。
+   上傳前一定比對雲端版本（rev）：別台裝置寫過就改問玩家，絕不盲蓋。 */
+const CL_META='jianghu_wuxia_cloud_v1',CL_MIN=60000,CL_DELAY=8000;
+const CL={ad:null,st:'idle',user:null,rev:null,meta:null,dirty:false,paused:false,fatal:false,timer:0,lastUp:0,lastOk:0,err:'',signing:false,chain:Promise.resolve(),act:''};
+/* 本機記錄「最後一次與哪個帳號、哪一版雲端同步」 */
+function clMetaLoad(){try{const m=JSON.parse(localStorage.getItem(CL_META)||'null');return m&&typeof m.uid==='string'&&typeof m.rev==='string'?m:null}catch(e){return null}}
+function clMetaSave(uid,rev,at){CL.meta={uid,rev,at:at||Date.now()};try{localStorage.setItem(CL_META,JSON.stringify(CL.meta))}catch(e){}}
+const clRev=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+/* 內容相同判斷：忽略存檔時間 t，鍵排序後比字串 */
+function clStable(o){if(Array.isArray(o))return'['+o.map(clStable).join(',')+']';if(o&&typeof o==='object')return'{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+clStable(o[k])).join(',')+'}';return JSON.stringify(o)}
+function clNorm(d){const c=codeClean(JSON.parse(JSON.stringify(d)));c.t=0;return clStable(c)}
+function clSame(a,b){try{return!!a&&!!b&&clNorm(a)===clNorm(b)}catch(e){return false}}
+/* 對照決策（純函式，方便測試）：noop／adopt／upload／download／ask／bad */
+function cloudDecide(local,cloud,meta,uid){
+  if(!cloud)return!local?'noop':(meta&&meta.uid!==uid?'ask':'upload'); /* 本機存檔先前屬於別的帳號：不直接上傳到這個帳號 */
+  let cs=null;try{cs=parseCode(cloud.code)}catch(e){cs=null}
+  if(!cs)return local?'upload':'bad';
+  if(!local)return'download';
+  if(clSame(local,cs))return'adopt';
+  if(meta&&meta.uid===uid&&meta.rev===cloud.rev)return'upload'; /* 雲端自上次同步後沒被動過，本機是較新的 */
+  return'ask';
+}
+/* 要上傳的文件：摘要欄位給管理頁看，code 是完整存檔碼 */
+function cloudBuildDoc(d,prev){
+  const p=d.p||{},u=CL.user||{},sec=p.sect&&SECTS[p.sect]?SECTS[p.sect].n:'';
+  const o={rev:clRev(),at:Date.now(),dn:String(u.name||'').slice(0,40),name:String(p.name||'無名').slice(0,12),lv:Math.max(1,p.lv|0),gold:Math.max(0,p.gold|0),
+    home:(LOCS[d.home]||{n:'落霞村'}).n,play:Math.max(0,d.play|0),sect:sec,nq:Object.values(d.qs||{}).filter(q=>q&&q.st==='done').length,ver:GAME_VER,code:makeCode(d)};
+  if(prev&&prev.code){o.prev=prev.code;o.prevAt=prev.at||0}
+  return o;
+}
+/* 所有雲端動作排隊執行，避免同時讀寫打架 */
+function clSerial(fn){const r=CL.chain.catch(()=>{}).then(fn);CL.chain=r.catch(()=>{});return r}
+function clFail(e){
+  CL.err=cloudErrMsg(e);const c=String((e&&e.code)||'').replace(/^firestore\//,'');
+  if(c==='permission-denied')CL.fatal=true;else{CL.dirty=true;cloudSchedule()}
+}
+/* ---- 上傳（須在 clSerial 內呼叫）---- */
+async function clDoUpload(prevCloud){
+  const d=readSave();if(!d)return true;
+  const doc=cloudBuildDoc(d,prevCloud&&prevCloud.code?{code:prevCloud.code,at:prevCloud.at}:null);
+  if(doc.code.length>100000){CL.err='存檔過大，無法上傳。';CL.fatal=true;return false}
+  CL.lastUp=Date.now();let r;
+  try{r=await CL.ad.put(CL.user.uid,doc,CL.rev)}catch(e){clFail(e);return false}
+  if(r.ok){CL.rev=doc.rev;clMetaSave(CL.user.uid,doc.rev,doc.at);CL.lastOk=Date.now();CL.err='';CL.dirty=false;return true}
+  if(r.conflict){await clAsk(d,r.cloud);return false} /* 別台裝置寫過 */
+  return false;
+}
+/* ---- 把雲端存檔讀進本機（先備份舊的）---- */
+function cloudApply(cloud){
+  let d;try{d=parseCode(cloud.code)}catch(e){return{ok:false,msg:'雲端存檔已毀損，無法讀入。'}}
+  try{const old=localStorage.getItem(SAVEKEY);if(old)localStorage.setItem(SAVEKEY+'_prev',old);localStorage.setItem(SAVEKEY,JSON.stringify(d))}
+  catch(e){return{ok:false,msg:'此瀏覽器不允許存檔，無法讀入。'}}
+  CL.rev=cloud.rev;clMetaSave(CL.user.uid,cloud.rev,cloud.at);CL.dirty=false;CL.paused=false;CL.err='';
+  if(G.mode==='title')refreshTitle();else{cloudModalClose();toTitle()} /* 遊戲中：關掉彈窗、回標題，請按「續前緣」 */
+  return{ok:true,d};
+}
+/* ---- 兩份不同：交給玩家決定 ---- */
+async function clAsk(local,cloud){
+  CL.paused=true;cloudPaint();
+  while(G.inBattle||G.busy||(!CLUI.open&&UIS.length>0))await sleep(1500); /* 戰鬥、劇情、開著選單時先不打擾（玩家自己開著雲端視窗時不用等）*/
+  const ch=await cloudAskConflict(local,cloud); /* 'cloud'｜'local'｜'later'（介面在 p20c） */
+  if(ch==='cloud'&&cloud){const r=cloudApply(cloud);if(r.ok)toast('已讀入雲端存檔：'+r.d.p.name+'　Lv.'+r.d.p.lv);else CL.err=r.msg}
+  else if(ch==='local'){CL.paused=false;CL.rev=cloud?cloud.rev:null;await clDoUpload(cloud)}
+  else CL.paused=true;
+  cloudPaint();
+}
+/* ---- 對照（登入後、開機時、按「立即同步」）---- */
+function cloudReconcile(){
+  if(!CL.user||!CL.ad)return Promise.resolve();
+  return clSerial(async()=>{
+    const uid=CL.user.uid;let cloud=null;
+    try{cloud=await CL.ad.get(uid)}catch(e){clFail(e);cloudPaint();return}
+    CL.err='';CL.fatal=false;
+    const local=readSave(),act=CL.act=cloudDecide(local,cloud,CL.meta,uid);
+    if(act==='noop')CL.rev=null;
+    else if(act==='adopt'){CL.rev=cloud.rev;clMetaSave(uid,cloud.rev,cloud.at);CL.dirty=false;CL.paused=false}
+    else if(act==='bad'){CL.err='雲端存檔已毀損，請通知管理員。'}
+    else if(act==='download'){const r=cloudApply(cloud);if(r.ok)toast('已從雲端載入：'+r.d.p.name+'　Lv.'+r.d.p.lv);else CL.err=r.msg}
+    else if(act==='upload'){CL.rev=cloud?cloud.rev:null;CL.paused=false;await clDoUpload(null)}
+    else await clAsk(local,cloud);
+    cloudPaint();
+  });
+}
+/* ---- 節流上傳：存檔後 8 秒內合併，兩次上傳至少隔 60 秒 ---- */
+function cloudSchedule(){
+  if(CL.timer||!CL.user||!CL.ad||CL.paused||CL.fatal)return;
+  CL.timer=setTimeout(()=>{CL.timer=0;cloudFlush(false)},Math.max(CL_DELAY,CL.lastUp+CL_MIN-Date.now()));
+}
+function cloudDirty(){if(!CL.user||!CL.ad||CL.fatal)return;CL.dirty=true;cloudSchedule()}
+function cloudFlush(force){
+  clearTimeout(CL.timer);CL.timer=0;
+  if(!CL.user||!CL.ad)return Promise.resolve(false);
+  return clSerial(async()=>{
+    if(CL.paused||CL.fatal||(!CL.dirty&&!force))return false;
+    return clDoUpload(null);
+  }).then(ok=>{cloudPaint();return ok},()=>false);
+}
+/* 立即同步＝重新對照一次（也會處理「稍後再說」留下的衝突）*/
+async function cloudSyncNow(){
+  if(!CL.user)return;
+  if(G.p&&G.mode!=='title')saveGame(false);
+  CL.fatal=false;await cloudReconcile();
+}
+/* ---- 登入狀態 ---- */
+function cloudOnAuth(u){
+  if(u&&CL.user&&CL.user.uid===u.uid){CL.user=u;cloudPaint();return}
+  clearTimeout(CL.timer);CL.timer=0;CL.user=u;CL.err='';CL.paused=false;CL.fatal=false;CL.dirty=false;CL.signing=false;
+  CL.rev=u&&CL.meta&&CL.meta.uid===u.uid?CL.meta.rev:null;
+  cloudPaint();
+  if(u)cloudReconcile();
+}
+async function cloudSignIn(){
+  if(!CL.ad||CL.signing)return{ok:false};
+  CL.err='';CL.signing=true;cloudPaint();
+  try{await CL.ad.signIn();CL.signing=false;cloudPaint();return{ok:true}}
+  catch(e){CL.signing=false;CL.err=cloudErrMsg(e);cloudPaint();return{ok:false,err:CL.err}}
+}
+async function cloudSignOut(){
+  if(!CL.ad)return;
+  await cloudFlush(false);
+  try{await CL.ad.signOut()}catch(e){CL.err=cloudErrMsg(e)}
+  cloudOnAuth(null);
+}
+/* 刪除我的雲端存檔並登出（只動雲端與同步記錄，本機存檔原封不動）*/
+async function cloudDeleteMine(){
+  if(!CL.user||!CL.ad)return false;
+  const ok=await clSerial(async()=>{
+    try{await CL.ad.del(CL.user.uid)}catch(e){clFail(e);return false}
+    CL.rev=null;CL.meta=null;CL.dirty=false;try{localStorage.removeItem(CL_META)}catch(e){}return true;
+  });
+  if(ok){try{await CL.ad.signOut()}catch(e){}cloudOnAuth(null)}
+  cloudPaint();return ok;
+}
+/* ---- 啟動：載入轉接層（載不到就整個功能隱藏）---- */
+async function cloudInit(){
+  if(CL.st!=='idle')return;
+  CL.st='loading';CL.meta=clMetaLoad();
+  try{CL.ad=await cloudMakeAdapter()}catch(e){CL.st='off';cloudPaint();return}
+  CL.st='ready';
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloudFlush(false)});
+  addEventListener('pagehide',()=>{cloudFlush(false)});
+  try{CL.ad.onAuth(cloudOnAuth)}catch(e){CL.st='off'}
+  cloudPaint();
+}
+/* ===== 雲端存檔（三）介面：#cloud 彈窗（登入說明／已登入／衝突選擇）、標題按鈕、設定頁區塊 ===== */
+const CLOUD_TXT='一上不並中久之也了些今代以份但住你使信個停偵備傳儲允先入內兩再出分別刪到則前功加動務即及取受另只可台各同名命和員問啟嗎器在址域境外大天失好存它完定家容密對尚就屬已帳常度庫彈影後得從意成我或戲手才把拒按授掉接換損擋改效敗料新於日明是時暫會有服未本村樣機檔權次此步歷歸毀每沒法清測準滿瀏無照版玩理環生用留登發的目看知碼示稍稱突窗立站端等管箱約級絕網線繼續置能自致與色落著蓋處號行衝被裝裡要覆規視覽角設許試誤說請讀資路較載這通連進遊過選還那重量錯鐘閉開間關限除隔隨離雲需霞響頁預題顯齊Google'; /* 本功能畫面上出現的字，開機時預載字型（由 p20 三個檔的字串產生）*/
+const CLUI={open:false,view:'main',h:null,resolve:null,only:false,local:null,cloud:null,msg:'',msgc:'k'};
+const clTime=ms=>{const t=new Date(ms);return!ms||isNaN(t)?'—':t.getFullYear()+'/'+(t.getMonth()+1)+'/'+t.getDate()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
+const clPlay=s=>{const mi=Math.floor((s||0)/60);return(mi>=60?Math.floor(mi/60)+' 時 ':'')+(mi%60)+' 分'};
+/* 本機存檔與雲端文件統一成同一種摘要 */
+function clInfo(x,isCloud){
+  if(!x)return null;
+  if(isCloud)return{name:String(x.name||''),lv:x.lv|0,home:String(x.home||''),play:+x.play||0,at:+x.at||0};
+  return{name:String(x.p.name||''),lv:x.p.lv|0,home:(LOCS[x.home]||{n:'落霞村'}).n,play:+x.play||0,at:+x.t||0};
+}
+function clStatus(){
+  if(CL.st==='off')return'此版本無法連上雲端。';
+  if(CL.st!=='ready')return'連線準備中……';
+  if(CL.signing)return'登入中……（請在彈出的視窗完成）';
+  if(CL.err)return'⚠ '+CL.err;
+  if(!CL.user)return'尚未登入。';
+  if(CL.paused)return'⚠ 同步已暫停：雲端與本機的存檔不一致，請按「處理衝突」。';
+  const t=CL.lastOk?'上次同步 '+new Date(CL.lastOk).toTimeString().slice(0,5):(CL.rev?'已與雲端對齊':'尚未同步');
+  return t+(CL.dirty?'（有新進度，稍後自動上傳）':'');
+}
+/* ---- 標題按鈕：載不到雲端轉接層（離線、預覽環境）就整顆隱藏 ---- */
+function cloudTitleBtn(){
+  const b=$('t-cloud');if(!b)return;
+  b.hidden=CL.st!=='ready';if(b.hidden)return;
+  b.textContent=!CL.user?'Google 雲端存檔':(CL.paused||CL.err?'雲端存檔：需要處理':'雲端存檔：已登入');
+}
+function cloudPaint(){try{cloudTitleBtn();if(CLUI.open)cloudModalRender()}catch(e){console.error(e)}}
+/* ---- 彈窗 ---- */
+function clMsg(t,c){CLUI.msg=esc(t||'');CLUI.msgc=c||'k';const m=$('cl-msg');if(m){m.className=CLUI.msgc;m.innerHTML=CLUI.msg}}
+function clOutBody(){
+  const dis=CL.st!=='ready'||CL.signing;
+  return'<p>用 Google 帳號登入後，存檔會同步到雲端：換瀏覽器、換手機，登入就能接著玩。</p>'+
+    '<p class="k">登入後會上傳：存檔內容、角色名、等級、遊歷時間，以及你的 Google 顯示名稱。遊戲管理員看得到這些資料，也能刪除。遊戲不會取得你的密碼，也不存你的信箱。你可以隨時登出，或刪除雲端存檔。不登入也能照常玩，只是存檔只留在這個瀏覽器。</p>'+
+    (cloudInApp()?'<p class="red">偵測到你在 LINE、Instagram、Facebook 等 App 裡開啟，Google 會拒絕在這裡登入。請改用 Chrome 或 Safari 開啟遊戲。</p>':'')+
+    '<div class="cl-btns"><button class="btn seal" data-cl="in"'+(dis?' disabled':'')+'>'+(CL.signing?'登入中……':'同意並用 Google 登入')+'</button></div>'+
+    '<p class="'+(CL.err?'red':'k')+'" style="margin-top:8px">'+esc(clStatus())+'</p>';
+}
+function clInBody(){
+  const u=CL.user;
+  return'<p>已登入：<b>'+esc(u.name||'（未命名）')+'</b>'+(u.email?'　<span class="k">'+esc(u.email)+'</span>':'')+'</p>'+
+    '<p class="'+(CL.err||CL.paused?'red':'k')+'">'+esc(clStatus())+'</p>'+
+    '<div class="cl-btns"><button class="btn seal" data-cl="sync">'+(CL.paused?'處理衝突':'立即同步')+'</button>'+
+    '<button class="btn" data-cl="out">登出</button><button class="btn" data-cl="del">刪除我的雲端存檔</button></div>'+
+    '<p class="k" style="margin-top:10px">存檔每隔約一分鐘自動上傳。換裝置時，登入同一個 Google 帳號，雲端存檔會自動讀入。「刪除我的雲端存檔」只清掉雲端那份並登出，這個瀏覽器裡的存檔不受影響。</p>';
+}
+function clAskBody(){
+  const L=clInfo(CLUI.local,false),C=CLUI.cloud?clInfo(CLUI.cloud,true):null;
+  const nw=L&&C?(L.at>C.at?'L':C.at>L.at?'C':''):'',lg=L&&C?(L.play>C.play?'L':C.play>L.play?'C':''):'';
+  const tg=w=>(nw===w?'<span class="tg f">較新</span>':'')+(lg===w?'<span class="tg c">遊歷較久</span>':'');
+  const card=(t,i,w)=>'<div class="cl-card"><h4>'+t+'</h4>'+(i?'<div><b>'+esc(i.name)+'</b>　Lv.'+i.lv+'　'+tg(w)+'</div><div class="k">歸處 '+esc(i.home)+'　遊歷 '+clPlay(i.play)+'</div><div class="k">存於 '+clTime(i.at)+'</div>':'<div class="k">尚無存檔</div>')+'</div>';
+  if(!C)return'<p>這份本機存檔先前屬於另一個帳號。要把它上傳到目前登入的帳號嗎？</p><div class="cl-two">'+card('這個瀏覽器的存檔',L,'L')+card('目前帳號的雲端',null,'C')+'</div>'+
+    '<div class="cl-btns"><button class="btn seal" data-cl="ask-local">上傳到此帳號</button><button class="btn" data-cl="ask-later">先不上傳</button></div>';
+  return'<p>雲端和這個瀏覽器各有一份存檔，內容不同（可能是在別台裝置玩過）。請選一份繼續；沒選的那份會被取代。</p><div class="cl-two">'+card('雲端存檔',C,'C')+card('這個瀏覽器的存檔',L,'L')+'</div>'+
+    '<div class="cl-btns"><button class="btn'+(nw==='L'?'':' seal')+'" data-cl="ask-cloud">使用雲端存檔<small>這個瀏覽器的存檔會先備份一份，再換成雲端那份。</small></button>'+
+    '<button class="btn'+(nw==='L'?' seal':'')+'" data-cl="ask-local">使用本機存檔<small>雲端那份會被覆蓋，但會另外留一份備份。</small></button>'+
+    '<button class="btn" data-cl="ask-later">稍後再說<small>先不同步，之後在「設定」裡處理。</small></button></div>';
+}
+function cloudModalRender(){
+  if(!CLUI.open)return;const ask=CLUI.view==='ask';
+  $('cloud').innerHTML='<div class="panel"><div class="tabs"><h3 style="margin:0;flex:1">'+(ask?'兩份存檔不一樣':'雲端存檔')+'</h3><button class="btn x" data-cl="x">'+(ask?'稍後再說':'關閉')+'</button></div>'+
+    '<div class="mbody">'+(ask?clAskBody():CL.user?clInBody():clOutBody())+'<p id="cl-msg" class="'+CLUI.msgc+'" style="margin-top:8px;min-height:1.7em">'+CLUI.msg+'</p></div></div>';
+}
+function cloudModalOpen(view){
+  const el=$('cloud');
+  if(!CLUI.open){CLUI.open=true;CLUI.h={esc:()=>cloudModalClose(),act:()=>{}};uiPush(CLUI.h);el.hidden=false;el.onclick=cloudModalClick}
+  CLUI.view=view||'main';cloudModalRender();
+}
+function cloudOpen(){CLUI.msg='';CLUI.msgc='k';cloudModalOpen('main')}
+function cloudModalClose(){
+  if(!CLUI.open)return;
+  const r=CLUI.resolve;CLUI.resolve=null;CLUI.open=false;CLUI.only=false;CLUI.view='main';uiPop(CLUI.h);
+  const el=$('cloud');el.hidden=true;el.innerHTML='';el.onclick=null;
+  if(r)r('later'); /* 直接關掉詢問視窗＝稍後再說 */
+}
+/* 同步邏輯遇到兩份不同的存檔時呼叫；回傳 'cloud'｜'local'｜'later' */
+function cloudAskConflict(local,cloud){
+  return new Promise(res=>{
+    if(CLUI.resolve){const o=CLUI.resolve;CLUI.resolve=null;o('later')}
+    CLUI.resolve=res;CLUI.local=local;CLUI.cloud=cloud;CLUI.only=!CLUI.open;CLUI.msg='';CLUI.msgc='k';
+    cloudModalOpen('ask');
+  });
+}
+function cloudAskDone(v){
+  const r=CLUI.resolve;CLUI.resolve=null;
+  if(CLUI.only)cloudModalClose();else{CLUI.view='main';cloudModalRender()}
+  if(r)r(v);
+}
+async function cloudModalClick(e){
+  const b=e.target.closest('[data-cl]');if(!b)return;const a=b.dataset.cl;
+  if(a==='x')return cloudModalClose();
+  if(a==='in'){await cloudSignIn();return}
+  if(a==='sync'){b.disabled=true;clMsg('同步中……');await cloudSyncNow();if(CLUI.open&&CLUI.view==='main'&&!CL.err&&!CL.paused)clMsg('已同步。','grn');return}
+  if(a==='out'){await cloudSignOut();clMsg('已登出。這個瀏覽器的存檔還在。');return}
+  if(a==='del'){
+    if(!b.dataset.ok){b.dataset.ok=1;b.textContent='再按一次，刪除雲端存檔並登出';return}
+    const ok=await cloudDeleteMine();clMsg(ok?'雲端存檔已刪除，已登出。':(CL.err||'刪除失敗，請稍後再試。'),ok?'grn':'red');return}
+  if(a==='ask-cloud'||a==='ask-local'||a==='ask-later')cloudAskDone(a.slice(4));
+}
+/* ---- 行囊「設定」頁區塊 ---- */
+function cloudSysBlock(){
+  const h='<h3 style="margin-top:14px">雲端存檔</h3>';
+  if(CL.st==='off')return h+'<p class="k">此版本無法連上雲端（離線或預覽環境）。請用遊戲的網頁版，才能用 Google 登入並同步存檔。</p>';
+  return h+'<p class="'+(CL.err||CL.paused?'red':'k')+'">'+esc((CL.user?'已登入：'+(CL.user.name||'玩家')+'。':'')+clStatus())+'</p>'+
+    '<div class="row2" style="flex-wrap:wrap"><button class="btn" data-sys="cloud"'+(CL.st==='ready'?'':' disabled')+'>'+(CL.user?'雲端存檔…':'用 Google 登入…')+'</button></div>';
+}
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
 function snapshot(){
@@ -4062,8 +4396,11 @@ function snapshot(){
 }
 function saveGame(show){
   if(!G.p||G.mode==='title')return false;
-  try{localStorage.setItem(SAVEKEY,JSON.stringify(snapshot()));if(show)toast('已存檔');return true}
+  try{localStorage.setItem(SAVEKEY,JSON.stringify(snapshot()))}
   catch(e){if(show)toast('此瀏覽器不允許存檔');return false}
+  if(show)toast('已存檔');
+  try{cloudDirty()}catch(e){} /* 已登入雲端時，排程上傳（p20b）；失敗不影響本機存檔 */
+  return true;
 }
 const autosave=show=>saveGame(show);
 function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVEKEY)||'null');return d&&d.v===1&&d.p?d:null}catch(e){return null}}
@@ -4110,7 +4447,7 @@ function refreshTitle(){
   /* #t-menu 是直排 flex：每個子項都要給 order，否則沒設的（提示、樂聲鈕）會跳到最上面 */
   const o=(e,n)=>{if(e)e.style.order=n};
   if(d){o(b,0);o(tu,1);o(nw,2)}else{o(tu,0);o(nw,1);o(b,2)}
-  o($('t-code'),3);o(document.querySelector('#t-menu .t-tip'),4);o($('t-snd'),5);
+  o($('t-code'),3);o($('t-cloud'),4);o(document.querySelector('#t-menu .t-tip'),5);o($('t-snd'),6);cloudTitleBtn();
   b.classList.toggle('seal',!!d);tu.classList.toggle('seal',!d);nw.classList.remove('seal'); /* 朱印只給最該按的那顆 */
   delete tu.dataset.ok;delete nw.dataset.ok;tu.textContent='入門指引';nw.textContent='新入江湖';
 }
@@ -4134,7 +4471,7 @@ function fontTxt(){
   let t='江湖行神州武林錄論劍行走';
   for(const k in LOCS){const L=LOCS[k];t+=L.n+(L.sub||'')+(L.note||'');(L.bld||[]).forEach(b=>t+=b[2])}
   for(const k in REG)t+=REG[k].n+(REG[k].note||'');for(const k in SECTS)t+=SECTS[k].n;NPCS.forEach(n=>t+=n.n);
-  t+=TUT_TXT;
+  t+=TUT_TXT+CLOUD_TXT;
   return[...new Set(t)].join('');
 }
 function loadFonts(){
@@ -4172,7 +4509,8 @@ async function titleStart(btn,tut){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in SC)delete SC[k];if(G.mode==='title')paintTitle()});
   $('t-snd').onclick=sndBtn;$('b-snd').onclick=sndBtn;sndRefresh();
   $('t-code').onclick=()=>openCode('title',readSave()?'out':'in');
-  window.__G=G;
+  $('t-cloud').onclick=()=>cloudOpen();
+  window.__G=G;cloudInit();
   requestAnimationFrame(loop);worldReady();
 })();
 </script>
