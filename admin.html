@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>江湖行・管理</title>
+<style>
+:root{--bg:#ece3ca;--card:#f4ecd6;--hi:#e6dcc0;--ink:#1d1a16;--ink2:#4c463b;--ink3:#7d7463;--line:#cdbf9c;--seal:#b0322b;--jade:#4f7456;--gold:#9a6f22;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#14110e;--card:#1f1b16;--hi:#2a251e;--ink:#efe5cb;--ink2:#cdc2a6;--ink3:#948a74;--line:#3a3329;--seal:#d1564a;--jade:#86a88b;--gold:#d6a94f;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 "LXGW WenKai TC","Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif;padding:18px max(16px,env(safe-area-inset-left,0px)) 60px max(16px,env(safe-area-inset-right,0px))}
+[hidden]{display:none!important}
+main{max-width:1180px;margin:0 auto}
+h1{font-size:26px;margin:0;letter-spacing:.12em;font-weight:700}
+h1 small{font-size:14px;font-weight:400;color:var(--ink3);letter-spacing:.06em;margin-left:.6em}
+h2{font-size:16px;margin:0 0 6px;color:var(--seal);letter-spacing:.1em}
+.k{color:var(--ink3)}.red{color:var(--seal)}.grn{color:var(--jade)}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:2px solid var(--ink);margin-bottom:16px}
+.who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;color:var(--ink2)}
+.who b{overflow-wrap:anywhere}
+.box{background:var(--card);border:1.5px solid var(--ink);padding:16px 18px;max-width:560px;margin:40px auto}
+.box p{margin:.5em 0}
+button{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--ink);padding:.3em .85em;min-height:38px;cursor:pointer;border-radius:2px;letter-spacing:.05em}
+button:hover{background:var(--hi)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button.seal{background:var(--seal);border-color:var(--seal);color:#f7eed8}
+button.seal:hover{filter:brightness(1.08)}
+button.red{border-color:var(--seal);color:var(--seal);font-weight:700}
+button.lk{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;font-weight:700;color:var(--ink)}
+input[type=search],select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--ink);padding:.3em .6em;min-height:38px;border-radius:2px;min-width:0}
+input[type=search]{flex:1 1 200px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--line);padding:8px 12px}
+.st b{display:block;font-size:24px;line-height:1.3}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
+.ch{background:var(--card);border:1px solid var(--line);padding:10px 12px}
+.bar{display:grid;grid-template-columns:5.2em 1fr 2.4em;gap:8px;align-items:center;font-size:13px;margin:2px 0}
+.bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:11px;background:var(--seal);opacity:.75}
+.bar b{text-align:right;font-weight:400}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--hi);border:1px solid var(--seal);padding:8px 12px;margin-bottom:10px}
+.tw{overflow-x:auto;border:1.5px solid var(--ink);background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:7px 10px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
+th{background:var(--hi);white-space:nowrap;font-weight:700}
+td{overflow-wrap:anywhere}
+td.sec{max-width:9em}
+th button{border:0;background:none;padding:0;min-height:0;font-weight:700;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.c,th.c{width:2.4em;text-align:center}
+tr.on td{background:var(--hi)}
+tr.dt td{background:var(--hi);font-size:13px;color:var(--ink2)}
+.act{white-space:nowrap}
+.act button{min-height:32px;padding:.1em .6em;font-size:13px;margin-right:4px}
+.tg{display:inline-block;font-size:12px;line-height:1.5;padding:0 .5em;margin-left:.5em;border:1px solid var(--ink3);color:var(--ink3);border-radius:2px;white-space:nowrap}
+.tg.w{border-color:var(--gold);color:var(--gold)}
+.uid{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+.note{font-size:13px;margin-top:14px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,560px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:2px;z-index:30;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#dlg{position:fixed;inset:0;background:rgba(20,14,8,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg .box{margin:0;max-height:88vh;overflow:auto;width:min(520px,100%)}
+#dlg ul{margin:.4em 0;padding-left:1.3em;max-height:34vh;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media (max-width:720px){
+  h1{font-size:22px}
+  table{min-width:0}
+  .tw{border:0;background:none}
+  thead{display:none}
+  table,tbody,tr,td{display:block}
+  tr{background:var(--card);border:1.5px solid var(--ink);margin-bottom:10px;padding:6px 10px;position:relative}
+  tr.dt{margin-top:-11px;border-top:0}
+  td{border:0;padding:2px 0;display:flex;gap:8px;align-items:baseline;justify-content:space-between;text-align:left!important}
+  td::before{content:attr(data-l);color:var(--ink3);font-size:13px;flex:none}
+  td.sec,td.c::before{display:none}
+  td.c{position:absolute;right:8px;top:8px;width:auto}
+  td.dt1::before{display:none}
+  td.act{justify-content:flex-start;padding-top:6px}
+  td.act::before{display:none}
+}
+</style>
+</head>
+<body>
+<main id="app"><p class="k">載入中……</p></main>
+<div id="msg" role="status" aria-live="polite" hidden></div>
+<div id="dlg" hidden></div>
+<script>
+/* ===== 雲端存檔（v1.9）（一）Firebase 轉接層 =====
+   只管「登入／讀／寫／刪／列」。遊戲其餘部分只認這層的介面，所以測試時可由 window.__JH_CLOUD_TEST 換成模擬轉接層。
+   此檔與管理頁 admin.html 共用，不可使用遊戲全域（G、$、esc……）。
+   公開設定不是機密；資料靠 Firestore 安全規則（FIRESTORE_RULES.txt）保護。
+   介面：{kind,onAuth(cb)->off, signIn()->user|null, signOut(), get(uid)->doc|null,
+          put(uid,data,expectRev)->{ok:true}|{ok:false,conflict:true,cloud}, del(uid), list()->[doc+uid]}；user＝{uid,name,email} */
+const FB_CFG={apiKey:"AIzaSyDpY5F6BwauFVw8Vm3a3mo7Hm3lDpYxiks",authDomain:"jianghu-xing.firebaseapp.com",projectId:"jianghu-xing",storageBucket:"jianghu-xing.firebasestorage.app",messagingSenderId:"23284064018",appId:"1:23284064018:web:7469b0246975089e02ddcb"};
+const FB_VERS=['10.12.2','10.14.1'];
+let FB_AD=null;
+function cloudMakeAdapter(){
+  return FB_AD||(FB_AD=(async()=>{
+    if(window.__JH_CLOUD_TEST)return window.__JH_CLOUD_TEST();
+    let mod=null;
+    for(const v of FB_VERS){
+      const b='https://www.gstatic.com/firebasejs/'+v+'/';
+      try{mod=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);break}catch(e){mod=null}
+    }
+    if(!mod)throw new Error('sdk');
+    const [A,Au,F]=mod,app=A.initializeApp(FB_CFG),auth=Au.getAuth(app),db=F.initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
+    const prov=new Au.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+    const U=u=>u?{uid:u.uid,name:u.displayName||'',email:u.email||''}:null,ref=uid=>F.doc(db,'players',uid);
+    Au.getRedirectResult(auth).catch(()=>{}); /* 彈窗被擋、改走轉址登入時，回來要收結果 */
+    return{
+      kind:'firebase',
+      onAuth(cb){return Au.onAuthStateChanged(auth,u=>cb(U(u)))},
+      async signIn(){
+        try{const r=await Au.signInWithPopup(auth,prov);return U(r.user)}
+        catch(e){if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){await Au.signInWithRedirect(auth,prov);return null}throw e}
+      },
+      async signOut(){await Au.signOut(auth)},
+      async get(uid){const s=await F.getDoc(ref(uid));return s.exists()?s.data():null},
+      /* 讀版本＋寫入放在同一個交易裡（原子操作）：讀到之後若別台搶先寫了，交易會自動重來並看到新版本，不會蓋掉 */
+      put(uid,data,expectRev){
+        return F.runTransaction(db,async tx=>{
+          const s=await tx.get(ref(uid)),c=s.exists()?s.data():null;
+          if(c&&c.rev!==(expectRev||null))return{ok:false,conflict:true,cloud:c}; /* 別台裝置寫過：不盲蓋，交給上層詢問 */
+          const o=Object.assign({},data);
+          if(o.prev===undefined&&c&&typeof c.prev==='string'){o.prev=c.prev;if(typeof c.prevAt==='number')o.prevAt=c.prevAt} /* 保留上一份被覆蓋的備份 */
+          tx.set(ref(uid),o);return{ok:true};
+        });
+      },
+      async del(uid){await F.deleteDoc(ref(uid))},
+      async list(){const q=await F.getDocs(F.collection(db,'players'));return q.docs.map(d=>Object.assign({uid:d.id},d.data()))}
+    };
+  })().catch(e=>{FB_AD=null;throw e}));
+}
+/* 錯誤碼 → 白話 */
+function cloudErrMsg(e){
+  const c=String((e&&e.code)||'').replace(/^firestore\//,''),M={
+    'auth/popup-closed-by-user':'登入視窗被關掉了，沒有登入。',
+    'auth/cancelled-popup-request':'已有另一個登入視窗在進行。',
+    'auth/popup-blocked':'瀏覽器擋住了登入視窗，請允許彈出視窗後再試。',
+    'auth/unauthorized-domain':'這個網址尚未被授權登入（管理員要到 Firebase 加入授權網域）。',
+    'auth/network-request-failed':'連不上網路，請稍後再試。',
+    'auth/web-storage-unsupported':'此瀏覽器停用了網站儲存功能，無法登入。',
+    'auth/internal-error':'登入服務暫時出了問題，請稍後再試。',
+    'permission-denied':'沒有權限（雲端規則尚未設定，或登入已失效，請登出再登入）。',
+    'unavailable':'暫時連不上雲端，稍後會自動重試。',
+    'resource-exhausted':'雲端今日用量已滿，明天再試。',
+    'failed-precondition':'雲端資料庫尚未準備好。'};
+  return M[c]||'發生錯誤（'+(c||(e&&e.message)||'未知')+'）。';
+}
+/* App 內建瀏覽器（LINE、IG、FB……）Google 一律拒絕登入，要請玩家改用 Chrome／Safari */
+function cloudInApp(){try{return/Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)|WebView/i.test(navigator.userAgent||'')}catch(e){return false}}
+/* ===== 江湖行・管理頁（一）工具、狀態、非主畫面 =====
+   權限完全由 Firestore 安全規則決定（本頁沒有任何管理員信箱）：不是管理員登入時，list() 會被規則擋下（permission-denied）。
+   玩家寫進雲端的文字一律視為不可信：全部經 esc() 才進 HTML。 */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY=86400000,pad=n=>String(n).padStart(2,'0'),nf=n=>(+n||0).toLocaleString('en-US');
+const fmtT=ms=>{if(!ms)return'—';const t=new Date(ms);return isNaN(t)?'—':t.getFullYear()+'/'+(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())};
+const ago=ms=>{if(!ms)return'—';const m=Math.floor((Date.now()-ms)/60000);if(m<1)return'剛剛';if(m<60)return m+' 分鐘前';const h=Math.floor(m/60);if(h<24)return h+' 小時前';const d=Math.floor(h/24);return d<60?d+' 天前':Math.floor(d/30)+' 個月前'};
+const fmtPlay=s=>{const m=Math.floor((+s||0)/60);return m>=60?Math.floor(m/60)+' 時 '+(m%60)+' 分':m+' 分'};
+/* st：boot 連線中｜off 載不到 Firebase｜out 未登入｜load 讀取中｜denied 沒有權限｜error 讀取失敗｜ok 已列出 */
+const AD={ad:null,user:null,st:'boot',err:'',signing:false,rows:[],q:'',flt:'all',sk:'lv',sd:-1,sel:new Set(),open:null,armed:'',armT:0,msgT:0,dlg:null,busy:false,at:0};
+function say(t,kind){const m=$('msg');m.textContent=t;m.className=kind||'';m.hidden=false;clearTimeout(AD.msgT);AD.msgT=setTimeout(()=>{m.hidden=true},kind==='red'?8000:4500)}
+/* 雲端文件 → 一致的欄位（型別不對的一律當空值，不信任資料）*/
+function norm(d){
+  const S=x=>typeof x==='string'?x:'',N=x=>Number.isFinite(+x)?+x:0;
+  return{uid:S(d.uid),dn:S(d.dn),name:S(d.name),lv:N(d.lv),gold:N(d.gold),home:S(d.home),play:N(d.play),sect:S(d.sect),nq:N(d.nq),ver:S(d.ver),at:N(d.at),rev:S(d.rev),code:S(d.code),prev:S(d.prev),prevAt:N(d.prevAt)};
+}
+/* 重複／久未更新的標記 */
+function derive(){
+  const dn={},nm={},now=Date.now();
+  for(const r of AD.rows){if(r.dn)dn[r.dn]=(dn[r.dn]||0)+1;if(r.name)nm[r.name]=(nm[r.name]||0)+1}
+  for(const r of AD.rows){r.dupDn=r.dn?dn[r.dn]:1;r.dupNm=r.name?nm[r.name]:1;r.stale=now-r.at>30*DAY;r.recent=now-r.at<7*DAY}
+}
+const topHtml=()=>'<div class="top"><h1>江湖行・管理<small>雲端玩家一覽</small></h1><div class="who">'+(AD.user?'<span>已登入：<b>'+esc(AD.user.name||'（未命名）')+'</b>'+(AD.user.email?' <span class="k">'+esc(AD.user.email)+'</span>':'')+'</span><button data-a="out">登出</button>':'')+'</div></div>';
+/* 依狀態畫面；主畫面（ok）交給 paintDash */
+function paintState(){
+  const s=AD.st;if(s==='ok'){paintDash();return}
+  let b='';
+  if(s==='boot')b='<p class="k">連線中……</p>';
+  else if(s==='load')b='<p class="k">讀取玩家資料中……</p>';
+  else if(s==='off')b='<div class="box"><h2>無法連上雲端</h2><p>這一頁需要載入 Firebase。請確認網路正常，並用網址（https）開啟，而不是直接點開檔案；若仍不行，可能是瀏覽器或網路擋住了 Google 的服務。</p><div class="row"><button class="seal" data-a="retry">重新整理頁面</button></div></div>';
+  else if(s==='out')b='<div class="box"><h2>管理員登入</h2><p>這一頁只給遊戲管理員使用。請用管理員的 Google 帳號登入；沒有權限的帳號什麼也看不到。</p><div class="row"><button class="seal" data-a="in"'+(AD.signing?' disabled':'')+'>'+(AD.signing?'登入中……（請在彈出的視窗完成）':'用 Google 登入')+'</button></div>'+(AD.err?'<p class="red">'+esc(AD.err)+'</p>':'')+'</div>';
+  else if(s==='denied')b='<div class="box"><h2>此帳號沒有管理權限</h2><p>你登入的帳號不是管理員，雲端規則不讓它列出玩家。管理員帳號是遊戲作者在 Firestore 規則裡指定的。</p><div class="row"><button class="seal" data-a="out">登出，換一個帳號</button></div></div>';
+  else b='<div class="box"><h2>讀取失敗</h2><p class="red">'+esc(AD.err)+'</p><div class="row"><button class="seal" data-a="reload">再試一次</button><button data-a="out">登出</button></div></div>';
+  $('app').innerHTML=topHtml()+b;
+}
+async function loadList(){
+  AD.st='load';AD.err='';paintState();
+  try{
+    const a=await AD.ad.list();
+    AD.rows=a.map(norm);derive();AD.at=Date.now();
+    const have=new Set(AD.rows.map(r=>r.uid));for(const u of [...AD.sel])if(!have.has(u))AD.sel.delete(u);
+    AD.st='ok';paintState();
+  }catch(e){
+    const c=String((e&&e.code)||'').replace(/^firestore\//,'');
+    AD.st=c==='permission-denied'?'denied':'error';AD.err=cloudErrMsg(e);paintState();
+  }
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const x=document.createElement('textarea');x.value=t;x.setAttribute('readonly','');x.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}catch(e){return false}
+}
+function exportJson(rows,tag){
+  const o={app:'江湖行',exportedAt:new Date().toISOString(),count:rows.length,players:rows.map(r=>{const p={uid:r.uid,dn:r.dn,name:r.name,lv:r.lv,gold:r.gold,home:r.home,play:r.play,sect:r.sect,nq:r.nq,ver:r.ver,at:r.at,rev:r.rev,code:r.code};if(r.prev){p.prev=r.prev;p.prevAt=r.prevAt}return p})};
+  const b=new Blob([JSON.stringify(o,null,1)],{type:'application/json'}),a=document.createElement('a'),t=new Date();
+  a.href=URL.createObjectURL(b);a.download='jianghu_players_'+(tag||'all')+'_'+t.getFullYear()+pad(t.getMonth()+1)+pad(t.getDate())+'_'+pad(t.getHours())+pad(t.getMinutes())+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+/* ===== 江湖行・管理頁（二）主畫面：統計、排序搜尋、列表、複製存檔碼、刪除、匯出 ===== */
+const COLS=[['dn','玩家（Google 名稱）',''],['name','角色名',''],['lv','Lv','n'],['gold','銀兩','n sec'],['home','歸處','sec'],['play','遊歷','n'],['sect','門派','sec'],['nq','任務','n sec'],['ver','版本','sec'],['at','最後存檔','']];
+const STR_KEYS=['dn','name','home','sect','ver'];
+function view(){
+  const q=AD.q.trim().toLowerCase();
+  let a=AD.rows.filter(r=>!q||(r.dn+' '+r.name+' '+r.uid+' '+r.home+' '+r.sect).toLowerCase().includes(q));
+  if(AD.flt==='stale')a=a.filter(r=>r.stale);else if(AD.flt==='dup')a=a.filter(r=>r.dupDn>1||r.dupNm>1);else if(AD.flt==='recent')a=a.filter(r=>r.recent);
+  const k=AD.sk,d=AD.sd,str=STR_KEYS.includes(k);
+  return a.sort((x,y)=>{let c=(str?String(x[k]).localeCompare(String(y[k]),'zh-Hant'):x[k]-y[k])*d;if(!c)c=y.at-x.at;return c});
+}
+function statsHtml(){
+  const r=AD.rows,n=r.length;if(!n)return'';
+  const mx=r.reduce((m,x)=>x.lv>m.lv?x:m,r[0]),hrs=r.reduce((s,x)=>s+x.play,0)/3600;
+  const bk=[[1,5],[6,10],[11,15],[16,20],[21,30],[31,99]],cnt=bk.map(([a,b])=>r.filter(x=>x.lv>=a&&x.lv<=b).length),top=Math.max(1,...cnt);
+  const sc={};r.forEach(x=>{const k=x.sect||'尚未入門派';sc[k]=(sc[k]||0)+1});
+  const sl=Object.entries(sc).sort((a,b)=>b[1]-a[1]),st=Math.max(1,...sl.map(x=>x[1]));
+  const bar=(l,v,m)=>'<div class="bar"><span title="'+esc(l)+'">'+esc(l)+'</span><i style="width:'+(v?Math.max(2,Math.round(v/m*100)):0)+'%"></i><b>'+v+'</b></div>';
+  return'<div class="stats"><div class="st">玩家數<b>'+n+'</b></div><div class="st">平均等級<b>'+(r.reduce((s,x)=>s+x.lv,0)/n).toFixed(1)+'</b></div>'+
+    '<div class="st">最高等級<b>'+mx.lv+'</b><span class="k">'+esc(mx.name||mx.dn)+'</span></div><div class="st">近 7 天有存檔<b>'+r.filter(x=>x.recent).length+'</b></div><div class="st">合計遊歷<b>'+hrs.toFixed(1)+' 時</b></div></div>'+
+    '<div class="charts"><div class="ch"><h2>等級分布</h2>'+bk.map((b,i)=>bar(b[0]+'–'+(b[1]>=99?'':b[1]),cnt[i],top)).join('')+'</div><div class="ch"><h2>門派</h2>'+sl.map(([k,v])=>bar(k,v,st)).join('')+'</div></div>';
+}
+function thHtml(v){
+  const all=v.length>0&&v.every(r=>AD.sel.has(r.uid));
+  return'<tr><th class="c"><input type="checkbox" data-a="selall"'+(all?' checked':'')+' aria-label="全選目前列出的玩家"></th>'+
+    COLS.map(([k,t,c])=>'<th class="'+c+'"><button data-a="sort" data-k="'+k+'">'+t+(AD.sk===k?(AD.sd>0?' ▲':' ▼'):'')+'</button></th>').join('')+'<th>操作</th></tr>';
+}
+function rowHtml(r){
+  const u=esc(r.uid),on=AD.sel.has(r.uid),armed=AD.armed===r.uid;
+  const tags=(r.dupDn>1?'<span class="tg w">同名帳號 ×'+r.dupDn+'</span>':'')+(r.dupNm>1?'<span class="tg w">同角色名 ×'+r.dupNm+'</span>':'')+(r.stale?'<span class="tg">久未更新</span>':'');
+  let h='<tr class="'+(on?'on':'')+'"><td class="c" data-l="選取"><input type="checkbox" data-a="sel" data-u="'+u+'"'+(on?' checked':'')+' aria-label="選取這位玩家"></td>'+
+    '<td class="dt1"><span><button class="lk" data-a="open" data-u="'+u+'" aria-expanded="'+(AD.open===r.uid)+'">'+esc(r.dn||'（無名）')+'</button>'+tags+'</span></td>'+
+    '<td data-l="角色">'+esc(r.name)+'</td><td class="n" data-l="等級">'+r.lv+'</td>'+
+    '<td class="n sec">'+nf(r.gold)+'</td><td class="sec">'+esc(r.home)+'</td><td class="n" data-l="遊歷">'+esc(fmtPlay(r.play))+'</td><td class="sec">'+esc(r.sect||'—')+'</td><td class="n sec">'+r.nq+'</td><td class="sec">'+esc(r.ver)+'</td>'+
+    '<td data-l="最後存檔" title="'+esc(fmtT(r.at))+'">'+esc(ago(r.at))+'</td>'+
+    '<td class="act"><button data-a="copy" data-w="code" data-u="'+u+'">複製存檔碼</button>'+(r.prev?'<button data-a="copy" data-w="prev" data-u="'+u+'">複製前一份</button>':'')+'<button class="'+(armed?'red':'')+'" data-a="del" data-u="'+u+'">'+(armed?'再按一次確定刪除':'刪除')+'</button></td></tr>';
+  if(AD.open===r.uid)h+='<tr class="dt"><td class="dt1" colspan="12"><div class="uid">uid：'+u+'</div><div>銀兩 '+nf(r.gold)+'　歸處 '+esc(r.home||'—')+'　門派 '+esc(r.sect||'—')+'　完成任務 '+r.nq+'　遊戲版本 '+esc(r.ver||'—')+'</div><div>最後存檔 '+esc(fmtT(r.at))+'（'+esc(ago(r.at))+'）　存檔碼 '+nf(r.code.length)+' 字'+(r.prev?'　前一份備份存於 '+esc(fmtT(r.prevAt))+'，'+nf(r.prev.length)+' 字':'　沒有前一份備份')+'</div></td></tr>';
+  return h;
+}
+function paintList(){
+  const v=view(),n=AD.rows.length,c={stale:0,dup:0,recent:0};
+  AD.rows.forEach(r=>{if(r.stale)c.stale++;if(r.dupDn>1||r.dupNm>1)c.dup++;if(r.recent)c.recent++});
+  $('stats').innerHTML=statsHtml();
+  $('flt').innerHTML='<option value="all">全部（'+n+'）</option><option value="recent">近 7 天有存檔（'+c.recent+'）</option><option value="stale">久未更新 30 天以上（'+c.stale+'）</option><option value="dup">可能重複：同名帳號或同角色名（'+c.dup+'）</option>';
+  $('flt').value=AD.flt;
+  $('th').innerHTML=thHtml(v);
+  $('tb').innerHTML=v.map(rowHtml).join('')||'<tr><td colspan="12" class="k" style="text-align:center;padding:22px">'+(n?'沒有符合的玩家。':'雲端上還沒有任何玩家存檔。')+'</td></tr>';
+  const sn=AD.sel.size,b=$('bulk');b.hidden=!sn;
+  b.innerHTML=sn?'<span>已選 <b>'+sn+'</b> 位</span><button data-a="bexp">匯出選取的備份</button><button class="red" data-a="bdel">刪除選取…</button><button data-a="bclr">取消選取</button>':'';
+  $('foot').textContent='顯示 '+v.length+' ／ 共 '+n+' 位。資料讀取於 '+fmtT(AD.at)+'。等級、角色名等是玩家自己上傳的，僅供參考。';
+}
+function paintDash(){
+  $('app').innerHTML=topHtml()+'<div id="stats"></div>'+
+    '<div class="tools"><input type="search" id="q" placeholder="搜尋：Google 名稱、角色名、歸處、門派、uid" aria-label="搜尋玩家" autocomplete="off" value="'+esc(AD.q)+'"><select id="flt" aria-label="篩選"></select>'+
+    '<button data-a="reload">重新整理</button><button data-a="export">匯出全部備份（JSON）</button></div>'+
+    '<div id="bulk" class="bulk" hidden></div><div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>'+
+    '<p class="note k" id="foot"></p>'+
+    '<p class="note k">刪除只會清掉雲端那一份存檔；對方的 Google 登入帳號還在（要連帳號一起移除，請到 Firebase 主控台 → Authentication → 使用者）。如果對方之後又登入並存檔，雲端存檔會重新建立。玩家自己瀏覽器裡的存檔不受影響。</p>';
+  $('q').oninput=e=>{AD.q=e.target.value;paintList()};
+  $('flt').onchange=e=>{AD.flt=e.target.value;paintList()};
+  paintList();
+}
+/* ---- 刪除：單筆兩段式、多筆先確認視窗 ---- */
+async function doDelete(uids){
+  AD.busy=true;paintDlg();let ok=0;const fail=[];
+  for(const u of uids){
+    try{await AD.ad.del(u);AD.rows=AD.rows.filter(r=>r.uid!==u);AD.sel.delete(u);ok++}
+    catch(e){const r=AD.rows.find(x=>x.uid===u);fail.push((r?r.name||r.dn:u)+'：'+cloudErrMsg(e))}
+  }
+  AD.busy=false;AD.dlg=null;AD.open=null;derive();paintDlg();if(AD.st==='ok')paintList();
+  if(fail.length)say('已刪除 '+ok+' 位，'+fail.length+' 位失敗：'+fail.join('；'),'red');
+  else say('已刪除 '+ok+' 位的雲端存檔。（對方的 Google 登入帳號仍在；若對方再登入並存檔，會重新建立。）');
+}
+function paintDlg(){
+  const d=$('dlg'),x=AD.dlg;d.hidden=!x;if(!x){d.innerHTML='';return}
+  const rs=x.uids.map(u=>AD.rows.find(r=>r.uid===u)).filter(Boolean),act=rs.filter(r=>r.recent).length;
+  d.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-label="確認刪除"><h2>確定刪除這 '+rs.length+' 位的雲端存檔？</h2><ul>'+rs.map(r=>'<li>'+esc(r.dn||'（無名）')+'／'+esc(r.name)+' Lv.'+r.lv+'（'+esc(ago(r.at))+'）</li>').join('')+'</ul>'+
+    (act?'<p class="red">其中 '+act+' 位近 7 天還有存檔，可能還在玩。</p>':'')+'<p class="k">刪除後無法復原。建議先匯出備份。</p>'+
+    '<div class="row"><button data-a="dbak"'+(AD.busy?' disabled':'')+'>先匯出這幾位的備份</button><button class="red" data-a="dok"'+(AD.busy?' disabled':'')+'>'+(AD.busy?'刪除中……':'確定刪除')+'</button><button data-a="dno"'+(AD.busy?' disabled':'')+'>取消</button></div></div>';
+}
+function setArm(u){clearTimeout(AD.armT);AD.armed=u;if(u)AD.armT=setTimeout(()=>{AD.armed='';if(AD.st==='ok')paintList()},5000)}
+async function onClick(e){
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,u=b.dataset.u,r=u&&AD.rows.find(x=>x.uid===u);
+  if(a==='in'){AD.signing=true;AD.err='';paintState();AD.ad.signIn().then(()=>{AD.signing=false;if(AD.st==='out')paintState()}).catch(er=>{AD.signing=false;AD.err=cloudErrMsg(er);paintState()});return}
+  if(a==='out'){try{await AD.ad.signOut()}catch(er){}return}
+  if(a==='retry'){location.reload();return}
+  if(a==='reload'){setArm('');await loadList();return}
+  if(a==='export'){exportJson(AD.rows,'all');say('已匯出 '+AD.rows.length+' 位玩家的備份（JSON 檔）。');return}
+  if(a==='sort'){const k=b.dataset.k;if(AD.sk===k)AD.sd=-AD.sd;else{AD.sk=k;AD.sd=STR_KEYS.includes(k)?1:-1}paintList();return}
+  if(a==='open'){AD.open=AD.open===u?null:u;paintList();return}
+  if(a==='sel'){b.checked?AD.sel.add(u):AD.sel.delete(u);paintList();return}
+  if(a==='selall'){const v=view();if(b.checked)v.forEach(x=>AD.sel.add(x.uid));else v.forEach(x=>AD.sel.delete(x.uid));paintList();return}
+  if(a==='bclr'){AD.sel.clear();paintList();return}
+  if(a==='bexp'){const rs=AD.rows.filter(x=>AD.sel.has(x.uid));exportJson(rs,'selected');say('已匯出選取的 '+rs.length+' 位。');return}
+  if(a==='bdel'){if(AD.sel.size){AD.dlg={uids:[...AD.sel]};paintDlg()}return}
+  if(a==='copy'&&r){const t=r[b.dataset.w];if(!t){say('沒有可複製的存檔碼。','red');return}const ok=await copyText(t);say(ok?'已複製「'+(r.name||r.dn)+'」的'+(b.dataset.w==='prev'?'前一份':'')+'存檔碼（'+nf(t.length)+' 字）。':'複製失敗，請改用「匯出備份」。',ok?'':'red');return}
+  if(a==='del'&&r){if(AD.armed!==u){setArm(u);paintList();return}setArm('');await doDelete([u]);return}
+  if(a==='dbak'&&AD.dlg){exportJson(AD.dlg.uids.map(x=>AD.rows.find(y=>y.uid===x)).filter(Boolean),'before_delete');say('已匯出備份。');return}
+  if(a==='dok'&&AD.dlg&&!AD.busy){await doDelete(AD.dlg.uids);return}
+  if(a==='dno'&&!AD.busy){AD.dlg=null;paintDlg();return}
+}
+async function adminBoot(){
+  $('app').onclick=onClick;$('dlg').onclick=e=>{if(e.target===$('dlg')&&!AD.busy){AD.dlg=null;paintDlg()}else onClick(e)};
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&AD.dlg&&!AD.busy){AD.dlg=null;paintDlg()}});
+  paintState();
+  try{AD.ad=await cloudMakeAdapter()}catch(e){AD.st='off';paintState();return}
+  AD.st='out';
+  AD.ad.onAuth(u=>{AD.user=u;if(!u){AD.rows=[];AD.sel.clear();AD.open=null;AD.dlg=null;paintDlg();AD.st='out';paintState();return}loadList()});
+  if(AD.st==='out'&&!AD.user)paintState();
+}
+adminBoot();
+</script>
+</body>
+</html>
