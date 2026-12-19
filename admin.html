@@ -64,6 +64,26 @@ tr.dt td{background:var(--hi);font-size:13px;color:var(--ink2)}
 #dlg{position:fixed;inset:0;background:rgba(20,14,8,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
 #dlg .box{margin:0;max-height:88vh;overflow:auto;width:min(520px,100%)}
 #dlg ul{margin:.4em 0;padding-left:1.3em;max-height:34vh;overflow:auto}
+#edt{position:fixed;inset:0;background:rgba(20,14,8,.6);z-index:25;display:flex;align-items:center;justify-content:center;padding:12px}
+#edt .ed{background:var(--card);border:1.5px solid var(--ink);width:min(860px,100%);max-height:94vh;display:flex;flex-direction:column;min-width:0}
+#edt .eh{padding:10px 14px;border-bottom:1.5px solid var(--ink);display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center}
+#edt .eh b{letter-spacing:.08em}
+#edt .tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 14px 0}
+#edt .tabs button{min-height:34px;padding:.1em .8em;border-bottom-color:transparent}
+#edt .tabs button.on{background:var(--ink);color:var(--bg)}
+#edt .eb{padding:10px 14px;overflow:auto;flex:1;min-height:200px}
+#edt .ef{padding:10px 14px;border-top:1.5px solid var(--ink);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#edt .ef .sp{flex:1}
+#edt .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px}
+#edt .g.w{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+#edt label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink2);min-width:0}
+#edt label.ck{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+#edt input[type=number],#edt input[type=text],#edt select,#edt textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);padding:.25em .5em;min-height:36px;width:100%;min-width:0}
+#edt input[type=checkbox]{width:18px;height:18px;flex:none}
+#edt textarea{min-height:46vh;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.4}
+#edt h3{font-size:14px;margin:14px 0 6px;color:var(--seal);letter-spacing:.08em}
+#edt h3:first-child{margin-top:0}
+#edt .hint{font-size:13px;color:var(--ink3);margin:4px 0 8px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media (max-width:720px){
   h1{font-size:22px}
@@ -87,6 +107,7 @@ tr.dt td{background:var(--hi);font-size:13px;color:var(--ink2)}
 <main id="app"><p class="k">載入中……</p></main>
 <div id="msg" role="status" aria-live="polite" hidden></div>
 <div id="dlg" hidden></div>
+<div id="edt" hidden></div>
 <script>
 /* ===== 雲端存檔（v1.9）（一）Firebase 轉接層 =====
    只管「登入／讀／寫／刪／列」。遊戲其餘部分只認這層的介面，所以測試時可由 window.__JH_CLOUD_TEST 換成模擬轉接層。
@@ -152,6 +173,68 @@ function cloudErrMsg(e){
 }
 /* App 內建瀏覽器（LINE、IG、FB……）Google 一律拒絕登入，要請玩家改用 Chrome／Safari */
 function cloudInApp(){try{return/Line\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)|WebView/i.test(navigator.userAgent||'')}catch(e){return false}}
+const NM={"items":{"jinchuang":["金創藥","med"],"huichun":["回春丹","med"],"xuming":["續命丹","med"],"huanling":["還靈丹","med"],"jiedu":["解毒散","med"],"ganliang":["乾糧","med"],"jiu":["烈酒","med"],"wood_sword":["木劍","wpn"],"iron_sword":["鐵劍","wpn"],"steel_blade":["精鋼刀","wpn"],"qingfeng":["青鋒劍","wpn"],"wan_dao":["西域彎刀","wpn"],"miao_dao":["苗疆長刀","wpn"],"longquan":["龍泉寶劍","wpn"],"cloth":["布衣","arm"],"pi_jia":["皮甲","arm"],"jin_yi":["錦衣","arm"],"diao_qiu":["寒貂裘","arm"],"tie_bu":["鐵布衫","arm"],"dukang":["杜康酒","good"],"silk":["絲綢","good"],"tea":["茶葉","good"],"qingci":["青瓷","good"],"jade":["和闐美玉","good"],"grape":["葡萄美酒","good"],"ginseng":["長白人參","good"],"fur":["貂皮","good"],"cordyceps":["冬蟲夏草","good"],"pearl":["南海珍珠","good"],"spice":["嶺南香料","good"],"kumis":["馬奶酒","good"],"silver":["苗銀飾","good"],"langpi":["狼皮","misc"],"daopu":["賊人腰牌","misc"],"yaodan":["蛇膽","misc"],"m_guiyuan":["《引氣歸元訣》","manual"],"m_yijin":["《易筋經》","manual"],"m_taiji":["《太極拳論》","manual"],"m_huashan":["《華山劍譜殘篇》","manual"],"m_jiutian":["《九天心經》","manual"],"m_anqi":["《暗器譜》","manual"],"m_du":["《毒經》","manual"],"m_bingpo":["《冰魄訣》","manual"],"m_feitian":["《敦煌殘卷．飛天訣》","manual"],"m_dashou":["《大手印要訣》","manual"],"m_hong":["《洪拳要訣》","manual"],"m_lianzhu":["《騎射訣》","manual"],"seal_shaolin":["少林寺印信","seal"],"seal_wudang":["武當派印信","seal"],"seal_huashan":["華山派印信","seal"],"seal_emei":["峨嵋派印信","seal"],"seal_tangmen":["唐門印信","seal"],"seal_wudu":["五毒教印信","seal"],"seal_tianshan":["天山派印信","seal"],"pkg_longjing":["龍井禮盒","misc"],"pkg_peony":["牡丹乾花盒","misc"],"letter_xy":["襄陽軍書","misc"],"tuopian":["泰山碑拓","misc"],"letter_gl":["山歌竹簡","misc"],"letter_jy":["關防文書","misc"],"letter_sy":["遼東鏢信","misc"],"book_dongba":["東巴經卷","misc"],"liuye_dao":["柳葉刀","wpn"],"zhuye_jian":["青竹劍","wpn"],"hantie_dao":["寒鐵長刀","wpn"],"lieyan_dao":["烈焰刀","wpn"],"ruanwei":["軟蝟甲","arm"],"lang_qiu":["狼王皮裘","arm"],"hu_pao":["虎皮戰袍","arm"],"xiong_jia":["熊皮重甲","arm"],"letter_meng":["盟主手書","misc"],"letter_biao":["鏢書","misc"],"pkg_qingci":["青瓷禮盒","misc"],"luyin":["江湖路引","misc"],"yuntie":["隕鐵","misc"],"m_wuzhao":["《無名劍訣》","manual"],"m_hanyu":["《寒玉心經》","manual"],"m_daoyin":["《桃源導引訣》","manual"],"m_feixian":["《天外飛仙訣》","manual"],"m_qinyin":["《清商琴譜》","manual"],"m_pozhen":["《將軍遺策》","manual"],"wufeng":["無鋒重劍","wpn"],"duanshui":["斷水長劍","wpn"],"liuyun":["流雲輕劍","wpn"],"jinsi":["金絲軟甲","arm"],"jingtie":["精鐵","misc"],"danggui":["當歸","herb"],"huangqi":["黃芪","herb"],"fuling":["茯苓","herb"],"sanqi":["三七","herb"],"lingzhi":["靈芝","herb"],"heshouwu":["何首烏","herb"],"xuelian":["天山雪蓮","herb"],"peiyuan":["培元丹","med"],"ningshen":["凝神丹","med"],"qingdu":["清毒丹","med"],"dahuan":["大還丹","med"],"huxin":["護心丹","med"],"huitian":["回天丹","med"],"juqi":["聚氣丹","med"],"jiuzhuan":["九轉金丹","med"],"xuelianlu":["雪蓮玉露丹","med"],"xisui":["洗髓丹","pill"],"zaohua":["造化丹","pill"],"m_rumen":["《入門劍式圖解》","manual"]},"skills":{"quanjiao":"基本拳腳","guiyuan":"歸元訣","luohan":"羅漢拳","fumo":"伏魔棍法","jinzhong":"金鐘罩","yijin":"易筋鍛骨","changquan":"武當長拳","taiji":"太極劍","mianzhang":"綿掌","sili":"四兩撥千斤","huashan":"華山劍法","luoyan":"落雁劍","xianfeng":"險峰一劍","chaoyang":"朝陽一劍","rouyun":"柔雲劍","qingxin":"清心訣","huifeng":"回風拂柳","jinding":"金頂佛光","feihuang":"飛蝗石","dujin":"淬毒飛針","huayu":"漫天花雨","zhuihun":"追魂奪命","dusha":"毒砂掌","gudu":"噬心蠱","baichong":"百蟲陣","wanggu":"萬蠱噬心","tianshan":"天山劍法","hanbing":"寒冰掌","xuehua":"雪花六出","bingfeng":"冰封千里","feitian":"飛天遁影","dashouyin":"金剛大手印","huquan":"虎鶴雙形拳","lianzhu":"連珠箭","wuzhao":"無招劍意","hanyu":"寒玉訣","daoyin":"桃源導引","feixian":"天外飛仙","qinyin":"清商琴音","pozhen":"破陣刀法","rumen":"入門劍式"},"quests":{"m_bandit":["剪除山賊",1],"m_wine":["贈酒老丐",1],"m_smith":["皮甲之託",1],"q_b_heifeng":["黑風寨主",3],"m_letter":["盟主手書",2],"m_final":["論劍天下",10],"t_shaolin":["少林試煉",3],"t_wudang":["武當試煉",4],"t_huashan":["華山試煉",5],"t_emei":["峨嵋試煉",6],"t_tangmen":["唐門試煉",7],"t_wudu":["五毒試煉",9],"t_tianshan":["天山試煉",11],"q_yijin":["藏經閣之託",8],"q_taiji":["太極拳論",8],"q_huashanpu":["劍譜殘篇",10],"q_jiutian":["九天心經",10],"q_anqi":["暗器譜",9],"q_du":["毒經",10],"q_bingpo":["冰魄訣",11],"q_feitian":["飛天殘卷",6],"q_dashou":["大手印",10],"q_hong":["洪拳要訣",6],"q_lianzhu":["騎射訣",7],"q_ly_silk":["牡丹花會",2],"q_ca_grape":["西域美酒",3],"q_yj_biao":["鏢書洛陽",4],"q_gusu_gift":["青瓷贈官",4],"q_cd_snake":["蜀道蛇患",5],"q_dali_snake":["滇南蛇患",7],"q_gz_ginseng":["關外人參",5],"q_dh_caravan":["護商隊",8],"q_cb_bear":["黑熊襲人",9],"q_b_fanjiang":["翻江龍",5],"q_b_shakuang":["大漠狂沙",9],"q_b_guwang":["蠱王",10],"q_b_mabang":["馬幫大當家",9],"q_qinggong":["踏雪尋蹤",3],"q_kf_thief":["鐵面無私",2],"q_kf_token":["漕糧失蹤",3],"q_kf_tea":["禪茶一味",3],"q_b_feidao":["飛天大盜",6],"q_xy_defend":["守城殺賊",4],"q_xy_han":["漢水渡劫",5],"q_xy_supply":["軍需藥材",5],"q_xy_old":["老卒祭友",4],"q_xy_letter":["軍書急遞",6],"q_b_xianfeng":["北虜先鋒",8],"q_hz_longjing":["明前龍井",4],"q_ly_peony":["牡丹回禮",4],"q_hz_pirate":["錢塘水匪",5],"q_hz_cike":["蘇堤夜行",6],"q_b_baishe":["雷峰塔下",8],"q_tai_food":["挑山工的乾糧",5],"q_tai_wolf":["十八盤狼患",5],"q_tai_wuyue":["五嶽問道",6],"q_tai_ta":["泰山拓片",5],"q_b_langwang":["泰山狼王",7],"q_dt_bandit":["馬賊犯邊",6],"q_dt_horse":["互市良駒",6],"q_dt_head":["佛首失竊",7],"q_b_yanmen":["雁門刀魁",9],"q_gl_snake":["漓江蛇患",7],"q_gl_tiger":["虎嘯桂山",8],"q_gl_song":["山歌傳情",8],"q_b_shanjun":["桂山虎王",10],"q_jy_beacon":["烽燧告急",8],"q_jy_wolf":["戈壁餓狼",8],"q_jy_letter":["關防文書",9],"q_tl_silk":["綠洲錦繡",10],"q_tl_karez":["坎兒井",10],"q_tl_wolf":["雪狼下山",11],"q_b_chimian":["火焰山赤面魔",12],"q_sy_biao":["鏢走燕京",9],"q_sy_wine":["燒鍋佳釀",9],"q_sy_wolf":["雪狼嚎夜",10],"q_b_xiongwang":["關外熊王",11],"q_lj_tea":["茶馬古道",8],"q_lj_tiger":["馬幫遇虎",9],"q_lj_book":["東巴經卷",10],"q_lj_gu":["古城蠱患",10],"tut_hunt":["驅犬",1]},"locs":{"luoxia":["落霞村",1901,984],"luoyang":["洛陽",1858,917],"shaolin":["嵩山少林",1963,931],"changan":["長安",1723,946],"huashan":["華山",1795,965],"yanjing":["燕京",2083,677],"wudang":["武當山",1824,1037],"gusu":["姑蘇",2285,1090],"chengdu":["成都",1493,1118],"emei":["峨嵋山",1450,1190],"dali":["大理",1306,1358],"miaojiang":["苗疆",1680,1315],"guangzhou":["廣州",1934,1483],"dunhuang":["敦煌",1042,667],"tianshan":["天山",720,518],"lasa":["雪域",869,1166],"caoyuan":["草原",1853,586],"changbai":["長白山",2635,576],"kaifeng":["開封",2035,922],"xiangyang":["襄陽",1901,1061],"hangzhou":["杭州",2251,1157],"taishan":["泰山",2117,850],"datong":["大同",1939,667],"guilin":["桂林",1786,1397],"jiayuguan":["嘉峪關",1200,677],"turfan":["吐魯番",811,557],"shenyang":["瀋陽",2419,586],"lijiang":["麗江",1339,1301]},"sects":{"shaolin":"少林寺","wudang":"武當派","huashan":"華山派","emei":"峨嵋派","tangmen":"唐門","wudu":"五毒教","tianshan":"天山派"},"adv":{"hurt":"路旁傷者","toll":"山賊攔路","herb":"採藥老叟","tea":"古道茶棚","hermit":"松下高人","caravan":"迷途商旅","purse":"路拾錢袋","fisher":"溪畔垂釣","story":"路邊說書","swordsman":"山崗舞劍","duelist":"少年挑戰","cave":"崖下山洞","temple":"荒廟殘燈","stranded":"落難行人","riddle":"書生出謎","meteor":"流星墜野"},"poi":{"siguo":"思過崖．無名洞","zhongnan":"終南．古墓","taoyuan":"桃源洞天","huangshan":"黃山．劍塚","penglai":"蓬萊．海市","qingcheng":"青城．幽谷","loulan":"樓蘭．遺城","kunlun":"崑崙墟","jiangjun":"塞北．將軍冢"},"comps":{"liu":"柳青鋒","su":"蘇杏","tie":"鐵山","bai":"白孤"},"maxlv":40};
+/* ===== 存檔碼（一）編解碼：存檔 → 壓縮 → 文字；校驗；清理 ===== */
+/* 格式：JH1-<base64url(壓縮後位元組)>-<CRC32 八位十六進位>。壓縮為自製小型 LZ（不依賴瀏覽器 API，各裝置皆可還原）。 */
+const CODE_TAG='JH1';
+function lzPack(b){
+  const o=[],H=new Map();let i=0,ls=0;
+  const lit=e=>{while(ls<e){const n=Math.min(128,e-ls);o.push(n-1);for(let k=0;k<n;k++)o.push(b[ls+k]);ls+=n}};
+  while(i<b.length){
+    let bl=0,bd=0;
+    if(i+2<b.length){
+      const key=b[i]|b[i+1]<<8|b[i+2]<<16,c=H.get(key);
+      if(c!==undefined&&i-c<65536){let l=3;while(l<130&&i+l<b.length&&b[c+l]===b[i+l])l++;bl=l;bd=i-c}
+      H.set(key,i);
+    }
+    if(bl>=3){
+      lit(i);o.push(125+bl,bd&255,bd>>8);
+      for(let k=1;k<bl;k++){const j=i+k;if(j+2<b.length)H.set(b[j]|b[j+1]<<8|b[j+2]<<16,j)}
+      i+=bl;ls=i;
+    }else i++;
+  }
+  lit(b.length);return Uint8Array.from(o);
+}
+function lzUnpack(a){
+  const o=[];let i=0;
+  while(i<a.length){
+    const t=a[i++];
+    if(t<128){const n=t+1;if(i+n>a.length)throw new Error('lz');for(let k=0;k<n;k++)o.push(a[i++])}
+    else{const l=t-125,d=a[i]|a[i+1]<<8;i+=2;if(!d||d>o.length)throw new Error('lz');for(let k=0;k<l;k++)o.push(o[o.length-d])}
+    if(o.length>3e6)throw new Error('big');
+  }
+  return Uint8Array.from(o);
+}
+const CRCT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return((c^0xFFFFFFFF)>>>0)};
+const crcHex=u=>crc32(u).toString(16).padStart(8,'0');
+function b64e(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const r=atob(s),u=new Uint8Array(r.length);for(let i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u}
+/* 讀入前的清理：數值限幅、容器補齊；未知欄位原樣保留（日後新增的功能不會被刪） */
+function codeClean(d){
+  const num=(v,a,b,df)=>{v=+v;return Number.isFinite(v)?clamp(v,a,b):df},obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
+  const p=d.p;
+  p.name=String(p.name||'無名').slice(0,6);p.sex=p.sex==='f'?'f':'m';
+  p.lv=Math.floor(num(p.lv,1,40,1));p.exp=num(p.exp,0,1e9,0);p.gold=Math.floor(num(p.gold,0,1e9,0));
+  p.hp=num(p.hp,1,1e6,1);p.mp=num(p.mp,0,1e6,0);p.x=num(p.x,0,1e5,0);p.y=num(p.y,0,1e5,0);
+  p.inv=obj(p.inv);for(const k of Object.keys(p.inv)){const n=Math.floor(+p.inv[k]);if(n>0&&n<1e6)p.inv[k]=n;else delete p.inv[k]}
+  d.flags=obj(d.flags);d.qs=obj(d.qs);d.vis=obj(d.vis);d.kills=obj(d.kills);
+  d.play=num(d.play,0,1e9,0);d.t=num(d.t,0,1e14,Date.now());
+  return d;
+}
+function makeCode(d){
+  const raw=new TextEncoder().encode(JSON.stringify(d));
+  return CODE_TAG+'-'+b64e(lzPack(raw))+'-'+crcHex(raw);
+}
+function parseCode(txt){
+  const m=String(txt||'').replace(/\s+/g,'').match(/JH1-([A-Za-z0-9_-]+)-([0-9a-f]{8})/);
+  if(!m)throw new Error('格式不符，應以「JH1-」開頭');
+  let raw;try{raw=lzUnpack(b64d(m[1]))}catch(e){throw new Error('碼已毀損或不完整')}
+  if(crcHex(raw)!==m[2])throw new Error('校驗不符，碼可能漏貼或有錯字');
+  let d;try{d=JSON.parse(new TextDecoder().decode(raw),(k,v)=>k==='__proto__'?undefined:v)}catch(e){throw new Error('內容無法解讀')}
+  if(!d||d.v!==1||!d.p||typeof d.p!=='object'||Array.isArray(d.p))throw new Error('這不是江湖行的存檔');
+  return codeClean(d);
+}
 /* ===== 江湖行・管理頁（一）工具、狀態、非主畫面 =====
    權限完全由 Firestore 安全規則決定（本頁沒有任何管理員信箱）：不是管理員登入時，list() 會被規則擋下（permission-denied）。
    玩家寫進雲端的文字一律視為不可信：全部經 esc() 才進 HTML。 */
@@ -210,6 +293,162 @@ function exportJson(rows,tag){
   a.href=URL.createObjectURL(b);a.download='jianghu_players_'+(tag||'all')+'_'+t.getFullYear()+pad(t.getMonth()+1)+pad(t.getDate())+'_'+pad(t.getHours())+pad(t.getMinutes())+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
+/* ===== 管理頁（編輯一）：編輯「自己」的雲端存檔 — 狀態、寫入函式、儲存 =====
+   只能改登入者自己那一筆（Firestore 規則本來就只允許本人寫自己的文件，所以規則不用動）。
+   流程：解開存檔碼 → 表單改 ED.d → 重新編碼（先驗證讀得回來）→ 寫回雲端（舊碼留成「前一份」）。 */
+const ADMIN_VER='1.9.1';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ED={on:false,uid:'',row:null,d:null,tab:'base',busy:false,err:''};
+const edObj=(o,k)=>{if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]={};return o[k]};
+function edOpen(r){
+  let d;try{d=parseCode(r.code)}catch(e){say('這份存檔碼讀不出來，無法編輯：'+e.message,'red');return}
+  const p=d.p;if(!Array.isArray(p.skills))p.skills=[];if(!Array.isArray(p.seals))p.seals=[];
+  edObj(p,'inv');edObj(d,'flags');edObj(d,'qs');
+  ED.on=true;ED.uid=r.uid;ED.row=r;ED.d=d;ED.tab='base';ED.busy=false;ED.err='';paintEd();
+}
+/* 表單欄位 → 存檔資料（data-k 的種類：p.xxx／d.xxx／tp／skill:id／inv:id／q:id／adv:id／poi:id／hint:id／seal:id／comp:id） */
+function edSetSpecial(t,id,el){
+  const d=ED.d,p=d.p,F=edObj(d,'flags'),Q=edObj(d,'qs'),I=edObj(p,'inv'),v=Math.floor(+el.value);
+  if(t==='skill'){const i=p.skills.indexOf(id);if(el.checked&&i<0)p.skills.push(id);if(!el.checked&&i>=0)p.skills.splice(i,1)}
+  else if(t==='inv'){if(el.value===''||!(v>0))delete I[id];else I[id]=Math.min(v,999999)}
+  else if(t==='q'){
+    if(el.value==='')delete Q[id];
+    else if(el.value==='done')Q[id]=Object.assign({},Q[id],{st:'done'});
+    else Q[id]=Object.assign({n:0},Q[id],{st:'active'});
+  }
+  else if(t==='adv'){if(v>0)F['adv_'+id]=Math.min(v,9999);else delete F['adv_'+id]}
+  else if(t==='poi'||t==='hint'){if(el.checked)F[t+'_'+id]=1;else delete F[t+'_'+id]}
+  else if(t==='seal'){
+    const i=p.seals.indexOf(id);
+    if(el.checked){if(i<0)p.seals.push(id);I['seal_'+id]=Math.max(1,I['seal_'+id]|0);F['trial_'+id]=1}
+    else{if(i>=0)p.seals.splice(i,1);delete I['seal_'+id];delete F['trial_'+id]}
+  }
+  else if(t==='comp'){if(el.checked)F['comp_'+id]=Math.max(1,F['comp_'+id]|0);else delete F['comp_'+id]}
+}
+function edSet(el){
+  const k=el.dataset.k,d=ED.d,p=d.p;let m;
+  const num=(mn,mx)=>{if(el.value==='')return null;const v=Math.floor(+el.value);return Number.isFinite(v)?clamp(v,mn,mx):null};
+  if(k==='tp'){const l=NM.locs[el.value];if(l){p.x=l[1];p.y=l[2]+40;say('已設定位置：'+l[0]+'（存到雲端、回遊戲換成雲端存檔後生效）')}el.value='';return}
+  if((m=/^(skill|inv|q|adv|poi|hint|seal|comp):(.+)$/.exec(k))){edSetSpecial(m[1],m[2],el);return}
+  if(k==='p.name'){p.name=el.value.slice(0,6);return}
+  if(k==='p.sex'){p.sex=el.value==='f'?'f':'m';return}
+  if(k==='p.sect'){p.sect=el.value||null;return}
+  if(k==='p.wpn'||k==='p.arm'){p[k.slice(2)]=el.value;return}
+  if(k==='d.home'){d.home=el.value;return}
+  if(k==='d.play'){const v=num(0,1e7);if(v!==null)d.play=v*60;return}
+  const lim={'p.lv':[1,NM.maxlv],'p.exp':[0,1e9],'p.gold':[0,1e9],'p.hp':[1,1e6],'p.mp':[0,1e6],'p.pts':[0,9999]};
+  if(lim[k]){const v=num(lim[k][0],lim[k][1]);if(v!==null)p[k.slice(2)]=v;return}
+  if((m=/^p\.al\.(hp|mp|atk|df|spd)$/.exec(k))&&p.al){const v=num(0,9999);if(v!==null)p.al[m[1]]=v}
+}
+async function edSave(){
+  if(ED.busy)return;ED.busy=true;ED.err='';paintEd();
+  try{
+    const d=ED.d,p=d.p,r=ED.row;
+    if(!p.name)p.name='無名';
+    d.t=Date.now();
+    const code=makeCode(d);parseCode(code); /* 先確認編出來的碼讀得回來，才寫雲端 */
+    if(code.length>100000)throw new Error('存檔太大，無法上傳。');
+    const nq=Object.values(d.qs||{}).filter(q=>q&&q.st==='done').length;
+    const doc={rev:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),dn:String(r.dn||'').slice(0,40),
+      name:String(p.name).slice(0,12),lv:clamp(p.lv|0,1,99),gold:Math.max(0,p.gold|0),home:(NM.locs[d.home]||['落霞村'])[0],
+      play:Math.max(0,d.play|0),sect:p.sect&&NM.sects[p.sect]?NM.sects[p.sect]:'',nq,ver:r.ver||'1.9',code,prev:r.code,prevAt:r.at||0};
+    const res=await AD.ad.put(ED.uid,doc,r.rev||null);
+    if(res&&res.conflict)throw new Error('雲端存檔剛剛被別處更新了，請關閉後重新整理列表，再編輯一次。');
+    ED.on=false;ED.busy=false;paintEd();
+    say('已存到雲端。回遊戲登入同一個 Google 帳號，在對照視窗選「使用雲端」就會換成這份。');
+    await loadList();return;
+  }catch(e){ED.err=(e&&e.code==='permission-denied')?'沒有寫入權限（規則擋下）。':((e&&e.message)||String(e))}
+  ED.busy=false;paintEd();
+}
+/* ===== 管理頁（編輯二）：介面（頁籤、表單、事件）===== */
+const TABS=[['base','基本'],['skill','武功'],['item','道具'],['quest','任務'],['adv','奇遇'],['raw','進階']];
+const edIn=(k,l,v,mn,mx,t)=>'<label>'+esc(l)+'<input type="'+(t||'number')+'" data-k="'+k+'" value="'+esc(v)+'"'+(t==='text'?' maxlength="'+mx+'"':' min="'+mn+'" max="'+mx+'" step="1" inputmode="numeric"')+'></label>';
+const edSel=(k,l,opts,cur)=>'<label>'+esc(l)+'<select data-k="'+k+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';
+const edCk=(k,l,on)=>'<label class="ck"><input type="checkbox" data-k="'+k+'"'+(on?' checked':'')+'>'+esc(l)+'</label>';
+const itemsOf=t=>Object.entries(NM.items).filter(e=>e[1][1]===t).map(e=>[e[0],e[1][0]]);
+const withCur=(arr,cur)=>cur&&!arr.some(a=>a[0]===cur)?arr.concat([[cur,cur+'（未知）']]):arr;
+function tabBase(){
+  const d=ED.d,p=d.p,locs=Object.entries(NM.locs).map(e=>[e[0],e[1][0]]);
+  let h='<h3>角色</h3><div class="g">'+edIn('p.name','名字（最多 6 字）',p.name,0,6,'text')+edSel('p.sex','性別',[['m','男'],['f','女']],p.sex)+
+    edSel('p.sect','門派',[['','（無門派）']].concat(Object.entries(NM.sects)),p.sect||'')+edSel('p.wpn','武器',withCur(itemsOf('wpn'),p.wpn),p.wpn)+edSel('p.arm','護甲',withCur(itemsOf('arm'),p.arm),p.arm)+'</div>';
+  h+='<h3>數值</h3><div class="g">'+edIn('p.lv','等級（1–'+NM.maxlv+'）',p.lv,1,NM.maxlv)+edIn('p.exp','歷練',p.exp,0,1e9)+edIn('p.gold','銀兩',p.gold,0,1e9)+
+    edIn('p.hp','氣血（進遊戲會限在上限內）',p.hp,1,1e6)+edIn('p.mp','內力',p.mp,0,1e6)+edIn('p.pts','未分配屬性點',p.pts||0,0,9999)+'</div>';
+  if(p.al)h+='<h3>已分配的屬性點</h3><div class="g">'+[['hp','氣血'],['mp','內力'],['atk','攻擊'],['df','防禦'],['spd','身法']].map(a=>edIn('p.al.'+a[0],a[1],p.al[a[0]]|0,0,9999)).join('')+'</div>';
+  h+='<h3>地點與時間</h3><div class="g">'+edSel('d.home','歸處',withCur(locs,d.home),d.home)+edSel('tp','傳送到',[['','（不傳送）']].concat(locs),'')+edIn('d.play','遊歷時間（分鐘）',Math.floor((d.play|0)/60),0,1e7)+'</div>';
+  return h+'<div class="row"><button data-a="elv">升到滿級 '+NM.maxlv+'</button><button data-a="efull">氣血內力補滿</button></div>';
+}
+function tabSkill(){
+  const p=ED.d.p;
+  return '<div class="row" style="margin:0 0 8px"><button data-a="esk1">全部學會</button><button data-a="esk0">只留拳腳</button></div><div class="g w">'+
+    Object.entries(NM.skills).map(e=>edCk('skill:'+e[0],e[1],p.skills.includes(e[0]))).join('')+'</div>';
+}
+const ITYPES=[['med','藥品'],['pill','丹藥'],['herb','藥材'],['wpn','武器'],['arm','護甲'],['manual','秘笈'],['seal','印信'],['good','貨物'],['misc','雜物']];
+function tabItem(){
+  const I=ED.d.p.inv;
+  let h='<p class="hint">數字＝持有數量，空白或 0＝沒有。身上裝備中的武器、護甲在「基本」頁換。</p><div class="row" style="margin:0 0 4px"><button data-a="eit1">藥品、丹藥、藥材各 99</button><button data-a="eit2">武器、護甲、秘笈各補到 1</button></div>';
+  for(const t of ITYPES){const L=itemsOf(t[0]);if(!L.length)continue;
+    h+='<h3>'+t[1]+'</h3><div class="g">'+L.map(e=>edIn('inv:'+e[0],e[1],I[e[0]]||'',0,999999)).join('')+'</div>'}
+  return h;
+}
+function tabQuest(){
+  const Q=ED.d.qs;
+  let h='<div class="row" style="margin:0 0 8px"><input type="text" data-f="q" placeholder="搜尋任務名稱" style="max-width:220px;background:var(--bg);border:1.5px solid var(--line);padding:.25em .5em;min-height:36px;font:inherit;color:var(--ink)"><button data-a="eq1">全部完成</button><button data-a="eq0">全部清除</button></div>';
+  h+='<p class="hint">這裡只改任務狀態，不會發獎勵。選「進行中」會從頭計數。</p><div class="g w">';
+  for(const e of Object.entries(NM.quests)){const st=Q[e[0]]?Q[e[0]].st:'';
+    h+='<label data-s="'+esc(e[1][0])+'">'+esc(e[1][0])+'（'+e[1][1]+' 級）<select data-k="q:'+esc(e[0])+'"><option value=""'+(st?'':' selected')+'>未接</option><option value="active"'+(st==='active'?' selected':'')+'>進行中</option><option value="done"'+(st==='done'?' selected':'')+'>已完成</option></select></label>'}
+  return h+'</div>';
+}
+function tabAdv(){
+  const d=ED.d,F=d.flags,p=d.p;
+  let h='<h3>野外奇遇（遇過的次數）</h3><div class="g">'+Object.entries(NM.adv).map(e=>edIn('adv:'+e[0],e[1],F['adv_'+e[0]]||'',0,9999)).join('')+'</div>';
+  h+='<h3>隱祕之地</h3><div class="g w">'+Object.entries(NM.poi).map(e=>'<div>'+edCk('hint:'+e[0],e[1]+'：已得線索',!!F['hint_'+e[0]])+edCk('poi:'+e[0],'已探訪',!!F['poi_'+e[0]])+'</div>').join('')+'</div>';
+  h+='<h3>名門印信</h3><div class="g">'+Object.entries(NM.sects).map(e=>edCk('seal:'+e[0],e[1],p.seals.includes(e[0]))).join('')+'</div>';
+  h+='<h3>同伴（已結識）</h3><div class="g">'+Object.entries(NM.comps).map(e=>edCk('comp:'+e[0],e[1],(F['comp_'+e[0]]|0)>0)).join('')+'</div>';
+  return h;
+}
+function tabRaw(){
+  return '<p class="hint">完整存檔（JSON）。可以改任何欄位，包含旗標；改完按「套用」。格式有誤會擋下來。切到別的頁籤前請先套用。</p><textarea id="edraw" spellcheck="false">'+esc(JSON.stringify(ED.d,null,1))+'</textarea><div class="row"><button data-a="eraw">套用</button></div>';
+}
+function edHtml(){
+  const p=ED.d.p,b={base:tabBase,skill:tabSkill,item:tabItem,quest:tabQuest,adv:tabAdv,raw:tabRaw}[ED.tab]();
+  return '<div class="ed" role="dialog" aria-modal="true" aria-label="編輯存檔"><div class="eh"><b>編輯存檔：'+esc(p.name)+'　'+(p.lv|0)+' 級</b><span class="k">管理頁 '+ADMIN_VER+'・只改雲端這一份</span></div>'+
+    '<div class="tabs">'+TABS.map(t=>'<button data-a="etab" data-t="'+t[0]+'" class="'+(ED.tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div>'+
+    '<div class="eb">'+b+'</div><div class="ef"><span class="red">'+esc(ED.err)+'</span><span class="sp"></span><button data-a="eclose"'+(ED.busy?' disabled':'')+'>關閉</button><button class="seal" data-a="esave"'+(ED.busy?' disabled':'')+'>'+(ED.busy?'儲存中……':'存到雲端')+'</button></div></div>';
+}
+function paintEd(){const el=$('edt');el.hidden=!ED.on;el.innerHTML=ED.on?edHtml():''}
+function edBulk(a){
+  const d=ED.d,p=d.p,I=p.inv,Q=d.qs;
+  if(a==='elv')p.lv=NM.maxlv;
+  else if(a==='efull'){p.hp=999999;p.mp=999999}
+  else if(a==='esk1')p.skills=Object.keys(NM.skills);
+  else if(a==='esk0')p.skills=['quanjiao'];
+  else if(a==='eit1'){for(const t of['med','pill','herb'])for(const e of itemsOf(t))I[e[0]]=99}
+  else if(a==='eit2'){for(const t of['wpn','arm','manual'])for(const e of itemsOf(t))I[e[0]]=Math.max(1,I[e[0]]|0)}
+  else if(a==='eq1'){for(const k of Object.keys(NM.quests))Q[k]=Object.assign({},Q[k],{st:'done'})}
+  else if(a==='eq0'){for(const k of Object.keys(NM.quests))delete Q[k]}
+  paintEd();
+}
+function edRaw(){
+  let o;try{o=JSON.parse($('edraw').value,(k,v)=>k==='__proto__'?undefined:v)}catch(e){ED.err='JSON 格式有誤：'+e.message;paintEd();return}
+  if(!o||o.v!==1||!o.p||typeof o.p!=='object'||Array.isArray(o.p)){ED.err='這不是有效的存檔（需要 "v":1 與 "p"）。';paintEd();return}
+  ED.d=codeClean(o);const p=ED.d.p;if(!Array.isArray(p.skills))p.skills=[];if(!Array.isArray(p.seals))p.seals=[];
+  ED.err='';paintEd();say('已套用。');
+}
+function edClick(e){
+  const b=e.target.closest('[data-a]');if(!b||ED.busy)return;const a=b.dataset.a;
+  if(a==='etab'){ED.tab=b.dataset.t;paintEd();return}
+  if(a==='eclose'){ED.on=false;paintEd();return}
+  if(a==='esave'){edSave();return}
+  if(a==='eraw'){edRaw();return}
+  edBulk(a);
+}
+function edInput(e){
+  const el=e.target;
+  if(el.dataset.f==='q'){const s=el.value.trim();document.querySelectorAll('#edt label[data-s]').forEach(l=>{l.hidden=!!s&&!l.dataset.s.includes(s)});return}
+  if(!el.dataset.k)return;
+  if(e.type==='input'&&(el.type==='checkbox'||el.tagName==='SELECT'))return;
+  edSet(el);
+}
 /* ===== 江湖行・管理頁（二）主畫面：統計、排序搜尋、列表、複製存檔碼、刪除、匯出 ===== */
 const COLS=[['dn','玩家（Google 名稱）',''],['name','角色名',''],['lv','Lv','n'],['gold','銀兩','n sec'],['home','歸處','sec'],['play','遊歷','n'],['sect','門派','sec'],['nq','任務','n sec'],['ver','版本','sec'],['at','最後存檔','']];
 const STR_KEYS=['dn','name','home','sect','ver'];
@@ -244,7 +483,7 @@ function rowHtml(r){
     '<td data-l="角色">'+esc(r.name)+'</td><td class="n" data-l="等級">'+r.lv+'</td>'+
     '<td class="n sec">'+nf(r.gold)+'</td><td class="sec">'+esc(r.home)+'</td><td class="n" data-l="遊歷">'+esc(fmtPlay(r.play))+'</td><td class="sec">'+esc(r.sect||'—')+'</td><td class="n sec">'+r.nq+'</td><td class="sec">'+esc(r.ver)+'</td>'+
     '<td data-l="最後存檔" title="'+esc(fmtT(r.at))+'">'+esc(ago(r.at))+'</td>'+
-    '<td class="act"><button data-a="copy" data-w="code" data-u="'+u+'">複製存檔碼</button>'+(r.prev?'<button data-a="copy" data-w="prev" data-u="'+u+'">複製前一份</button>':'')+'<button class="'+(armed?'red':'')+'" data-a="del" data-u="'+u+'">'+(armed?'再按一次確定刪除':'刪除')+'</button></td></tr>';
+    '<td class="act">'+(AD.user&&r.uid===AD.user.uid?'<button class="seal" data-a="edit" data-u="'+u+'">編輯存檔</button>':'')+'<button data-a="copy" data-w="code" data-u="'+u+'">複製存檔碼</button>'+(r.prev?'<button data-a="copy" data-w="prev" data-u="'+u+'">複製前一份</button>':'')+'<button class="'+(armed?'red':'')+'" data-a="del" data-u="'+u+'">'+(armed?'再按一次確定刪除':'刪除')+'</button></td></tr>';
   if(AD.open===r.uid)h+='<tr class="dt"><td class="dt1" colspan="12"><div class="uid">uid：'+u+'</div><div>銀兩 '+nf(r.gold)+'　歸處 '+esc(r.home||'—')+'　門派 '+esc(r.sect||'—')+'　完成任務 '+r.nq+'　遊戲版本 '+esc(r.ver||'—')+'</div><div>最後存檔 '+esc(fmtT(r.at))+'（'+esc(ago(r.at))+'）　存檔碼 '+nf(r.code.length)+' 字'+(r.prev?'　前一份備份存於 '+esc(fmtT(r.prevAt))+'，'+nf(r.prev.length)+' 字':'　沒有前一份備份')+'</div></td></tr>';
   return h;
 }
@@ -295,6 +534,7 @@ async function onClick(e){
   if(a==='in'){AD.signing=true;AD.err='';paintState();AD.ad.signIn().then(()=>{AD.signing=false;if(AD.st==='out')paintState()}).catch(er=>{AD.signing=false;AD.err=cloudErrMsg(er);paintState()});return}
   if(a==='out'){try{await AD.ad.signOut()}catch(er){}return}
   if(a==='retry'){location.reload();return}
+  if(a==='edit'&&r){edOpen(r);return}
   if(a==='reload'){setArm('');await loadList();return}
   if(a==='export'){exportJson(AD.rows,'all');say('已匯出 '+AD.rows.length+' 位玩家的備份（JSON 檔）。');return}
   if(a==='sort'){const k=b.dataset.k;if(AD.sk===k)AD.sd=-AD.sd;else{AD.sk=k;AD.sd=STR_KEYS.includes(k)?1:-1}paintList();return}
@@ -313,6 +553,8 @@ async function onClick(e){
 async function adminBoot(){
   $('app').onclick=onClick;$('dlg').onclick=e=>{if(e.target===$('dlg')&&!AD.busy){AD.dlg=null;paintDlg()}else onClick(e)};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&AD.dlg&&!AD.busy){AD.dlg=null;paintDlg()}});
+  $('edt').onclick=edClick;$('edt').oninput=edInput;$('edt').onchange=edInput;
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&ED.on&&!ED.busy){ED.on=false;paintEd()}});
   paintState();
   try{AD.ad=await cloudMakeAdapter()}catch(e){AD.st='off';paintState();return}
   AD.st='out';
