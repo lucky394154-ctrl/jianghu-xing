@@ -46,6 +46,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font
 .bar em{position:absolute;right:3px;top:-3px;font-size:10px;font-style:normal;color:var(--ink);text-shadow:0 0 3px var(--paper),0 0 3px var(--paper)}
 #h-gold{margin-top:6px;color:var(--gold)}
 #b-menu{position:absolute;right:10px;top:10px;width:52px;height:52px;font-size:22px;padding:0;transform:rotate(3deg)}
+#h-wx{position:absolute;right:72px;top:48px;padding:2px 10px;font-size:13px;color:var(--ink2);background:var(--panel);border:1px solid var(--ink3);pointer-events:none}#h-wx:empty{display:none}
 #h-where{position:absolute;right:72px;top:14px;padding:4px 10px;font-size:14px;color:var(--ink2);background:var(--panel);border:1px solid var(--ink3);pointer-events:none}
 #h-quest{position:absolute;left:10px;top:118px;max-width:200px;font-size:12px;line-height:1.5;color:var(--ink2);padding:6px 8px;background:var(--panel);border-left:3px solid var(--seal);pointer-events:none}
 #banner{position:absolute;left:0;right:0;top:20%;text-align:center;z-index:8;pointer-events:none;opacity:0;font-family:var(--f-title);
@@ -143,7 +144,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
 .gd h4{font-family:var(--f-title);font-weight:400;font-size:19px;letter-spacing:.1em;color:var(--seal);margin:14px 0 4px;border-bottom:1px solid var(--ink3);padding-bottom:2px}
 .gd p,.gd li{font-size:15px;line-height:1.7}.gd ul{margin:2px 0 4px;padding-left:1.3em}.gd li{margin:2px 0}.gd .kb{display:inline-block;min-width:1.5em;text-align:center;padding:0 .35em;border:1px solid var(--ink3);border-radius:2px;font-size:13px;line-height:1.45;background:var(--paper2)}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}.cl-two{grid-template-columns:1fr}#b-ui{grid-template-columns:1fr}#b-log{height:76px}
- #hud-l{width:150px;padding:6px 9px}#h-where{display:none}#h-quest{top:104px;max-width:160px}#t-h h1{font-size:clamp(56px,20vw,100px)}
+ #hud-l{width:150px;padding:6px 9px}#h-where{display:none}#h-wx{right:64px;top:14px;font-size:12px}#h-quest{top:104px;max-width:160px}#t-h h1{font-size:clamp(56px,20vw,100px)}
  #tutbar{left:10px;right:10px;top:auto;bottom:190px}}
 @media (prefers-reduced-motion:reduce){#banner.show,.tt{animation-duration:.01s}}
 </style>
@@ -156,6 +157,7 @@ h3{font-family:var(--f-title);font-weight:400;font-size:20px;letter-spacing:.15e
    <div class="bar mp"><i id="h-mp"></i><em id="h-mpt"></em></div>
    <div id="h-gold"></div></div>
   <div id="h-where"></div>
+  <div id="h-wx"></div>
   <div id="h-quest" hidden></div>
   <button id="b-menu" class="btn seal" aria-label="行囊">囊</button>
   <button id="b-snd" class="btn" aria-label="音樂開關">樂</button>
@@ -1492,7 +1494,7 @@ const isTouch=()=>(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||(
 const uiBusy=()=>G.busy||UIS.length>0;
 function blocked(x,y){
   if(G.mode==='over'){const t=owT(x,y);return t===0||t===5}
-  if(G.mode==='scene')return sceneSolid(S,x-6,y)||sceneSolid(S,x+6,y)||sceneSolid(S,x-6,y-4)||sceneSolid(S,x+6,y-4)||S.npcs.some(n=>dist(x,y,n.x,n.y)<11);
+  if(G.mode==='scene')return sceneSolid(S,x-6,y)||sceneSolid(S,x+6,y)||sceneSolid(S,x-6,y-4)||sceneSolid(S,x+6,y-4)||S.npcs.some(n=>!n.away&&dist(x,y,n.x,n.y)<11);
   return true;
 }
 /* 找最近的可走落點（出城、讀檔、脫困共用）。ax,ay 為城標：優先選與城標有路可通者，免得落在孤島 */
@@ -1531,9 +1533,9 @@ function updateWander(dt){
   const bq=bossWanted();
   if(bq&&!WANDER.some(w=>w.boss)&&SPAWNT<=0){for(let k=0;k<14;k++){const a=rnd(0,6.28),d=rnd(150,300),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;
     if(!blocked(x,y)&&regionAtPx(x,y)===bq.reg){WANDER.push({x,y,foe:bq.tg,lv:bq.flv||REG[bq.reg].lv+2,boss:1,vx:0,vy:0,ph:rnd(0,6),tm:0});toast('遠處似有大敵氣息……');SPAWNT=4;break}}}
-  if(!nearTown&&WANDER.filter(w=>!w.boss).length<5&&SPAWNT<=0){
+  if(!nearTown&&WANDER.filter(w=>!w.boss).length<wxFoeMax()&&SPAWNT<=0){
     const a=rnd(0,6.28),d=rnd(150,330),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d,t=owT(x,y);
-    if(t&&t!==5&&t!==7){const r=regionAtPx(x,y),f=REG[r].foes;if(f&&f.length){WANDER.push({x,y,foe:pick(f),lv:foeLevel(r),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=1.2}}}
+    if(t&&t!==5&&t!==7){const r=regionAtPx(x,y),f=REG[r].foes;if(f&&f.length){WANDER.push({x,y,foe:pick(f),lv:foeLevel(r)+wxFoeBonus(),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=wxSpawnT()}}}
   for(let i=WANDER.length-1;i>=0;i--){const w=WANDER[i],d=dist(p.x,p.y,w.x,w.y);
     if(d>950&&!w.boss){WANDER.splice(i,1);continue}
     w.tm-=dt;if(w.tm<=0){w.tm=rnd(1.5,3.5);const a=rnd(0,6.28);w.vx=Math.cos(a)*20;w.vy=Math.sin(a)*20}
@@ -1560,7 +1562,7 @@ async function goHome(silent){
 const getScene=id=>SC[id]||(SC[id]=isTut(id)?tutScene(id):buildScene(id));
 async function enterLoc(id){
   G.busy=true;sfx('door');await fadeTo(1);
-  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;
+  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)});
   G.p.x=S.spawn.x;G.p.y=S.spawn.y;G.p.fx=0;G.p.fy=-1;G.vis[id]=1;
   await fadeTo(0);const L=LOCS[id];banner(L.n,REG[L.r].n+'．'+L.note);if(typeof onVisit==='function')onVisit(id);G.busy=false;hud();if(typeof autosave==='function')autosave();
 }
@@ -1572,7 +1574,7 @@ async function leaveLoc(){
 function findTarget(){
   const p=G.p;let best=null,bd=1e9;
   if(G.mode==='over'){for(const id in LOCS){const m=locXY(id),d=dist(p.x,p.y,m.x,m.y+6);if(d<38&&d<bd){bd=d;best={t:'loc',id,label:'入「'+LOCS[id].n+'」'}}}return best}
-  for(const n of S.npcs){const d=dist(p.x,p.y,n.x,n.y);if(d<46&&d<bd){bd=d;best={t:'npc',n,label:'與「'+n.n+'」交談'}}}
+  for(const n of S.npcs){if(n.away)continue;const d=dist(p.x,p.y,n.x,n.y);if(d<46&&d<bd){bd=d;best={t:'npc',n,label:'與「'+n.n+'」交談'}}}
   for(const it of S.inter){if(it.type==='chest'&&G.flags[it.flag])continue;const d=dist(p.x,p.y,it.x,it.y);if(d<it.r&&d<bd){bd=d;best={t:'inter',it,label:it.type==='door'?'入「'+it.label+'」':it.type==='chest'?'開啟木箱':it.label}}}
   return best;
 }
@@ -1611,8 +1613,9 @@ function render(){
     const sx=Math.max(0,CAM.x),sy=Math.max(0,CAM.y),ex=Math.min(mw,CAM.x+vw),ey=Math.min(mh,CAM.y+vh);
     c.drawImage(S.img,sx,sy,ex-sx,ey-sy,sx,sy,ex-sx,ey-sy);
     const es=[];for(const s of S.spr)if(s.x>CAM.x-160&&s.x<CAM.x+vw+160&&s.y>CAM.y-40&&s.y<CAM.y+vh+260)es.push({y:s.y,k:'spr',x:s.x,s:s.s,img:s.img,ox:s.ox,oy:s.oy});
-    S.npcs.forEach(n=>es.push({y:n.y,k:'npc',n}));if(S.foes)for(const w of S.foes)es.push({y:w.y,k:'foe',w});es.push({y:G.p.y,k:'me'});{const cf=compFollow();if(cf)es.push({y:cf.y,k:'comp',f:cf})}es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));tutDraw(c);
+    S.npcs.forEach(n=>{if(!n.away)es.push({y:n.y,k:'npc',n})});if(S.foes)for(const w of S.foes)es.push({y:w.y,k:'foe',w});es.push({y:G.p.y,k:'me'});{const cf=compFollow();if(cf)es.push({y:cf.y,k:'comp',f:cf})}es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));tutDraw(c);
   }
+  if(typeof wxFrame==='function')wxFrame(c);
 }
 function updateHint(){
   const h=$('hint');let txt='';
@@ -1959,6 +1962,7 @@ async function fastTravel(id){
 }
 /* ---- 商店 ---- */
 function openShop(def){
+  if(wxShopClosed(def))return say('','夜已深了，店家早已熄燈打烊，敲了半天門也無人應。天亮再來吧。').then(()=>{});
   return new Promise(res=>{
     const el=$('shop'),reg=LOCS[def.loc].r;let qty=1,msg='';
     const h={esc:close,act:()=>{}};uiPush(h);el.hidden=false;
@@ -2845,8 +2849,14 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.9';
+const GAME_VER='1.10';
 const CHANGELOG=[
+ {v:'1.10',d:'2026/12/20',t:'晝夜與天氣',a:[
+  ['新','江湖有了晝夜：依你手機或電腦的實際時間，由晨、午、昏到夜逐漸變色，入夜後四野昏暗，只留身周一圈光亮。畫面右上角顯示時辰與天氣，例如「午時・晴」。'],
+  ['新','新增晴、陰、雨、雪、霧五種天氣，依地區與季節而變：北方冬季多雪，南方多雨，西部乾燥，清晨多霧。同一時段、同一地區，所有人看到的天氣相同。雨聲、風聲也會隨之響起。'],
+  ['改','夜裡野外遊蕩的敵人更多、也更強一級；入夜後街上的閒人歇息不見，部分店家夜深（23 點至 5 點）打烊，酒食與客棧照常。有任務的人物不受影響。'],
+  ['改','部分奇遇與隱祕之地要看時辰與天氣：夜裡山賊攔路更常見，雨天多見路旁傷者；思過崖、終南古墓要等夜深，桃源洞天與蓬萊海市則要等雨霧之時。'],
+  ['修','入門指引的無名村不受晝夜與天氣影響；舊存檔照常使用，天氣不寫進存檔。']]},
  {v:'1.9',d:'2026/12/17',t:'雲端存檔',a:[
   ['新','標題畫面新增「雲端存檔」：用 Google 帳號登入後，存檔自動同步到雲端，換瀏覽器、換手機登入就能接著玩。不登入也能照常玩，原本的本機存檔與存檔碼完全不變。'],
   ['新','兩份存檔不一致時（例如在別台裝置玩過），會並排顯示雲端與本機的角色、等級、遊歷時間，請你選一份；被取代的本機存檔先備份，被覆蓋的雲端存檔也留一份，不會默默蓋掉你的進度。'],
@@ -2964,13 +2974,13 @@ function advTick(dt){
     const dd=dist(p.x,p.y,o.x,o.y);o.wm=Math.max(0,(o.wm||0)-dt);
     if(poiHint(id)&&o.wm<=0&&dd>=o.r&&dd<90){o.wm=40;toast('四下忽然靜得出奇，此處似有異樣……')}   /* 已得線索者，走近時提示 */
     if(o.cd>0){o.cd-=dt;continue}
-    if(dd<o.r){if(p.lv<o.lv){o.cd=60;toast('此地氣象森然，你自覺功力尚淺，不敢深入。（約需 '+o.lv+' 級）');return}advRun(o,'poi');return}}
+    if(dd<o.r){const wb=wxPoiBlock(id);if(wb){o.cd=60;toast(wb);return}if(p.lv<o.lv){o.cd=60;toast('此地氣象森然，你自覺功力尚淺，不敢深入。（約需 '+o.lv+' 級）');return}advRun(o,'poi');return}}
   if(ADVS.cd>0||SAFE>0)return;
   ADVS.acc+=d;if(ADVS.acc<ADVS.need)return;
   for(const id in LOCS){const m=locXY(id);if(dist(p.x,p.y,m.x,m.y)<90)return}
   if(WANDER.some(w=>dist(p.x,p.y,w.x,w.y)<150))return;
   const l=Object.keys(ADV).filter(k=>k!==ADVS.last&&(!ADV[k].lv||ADV[k].lv<=p.lv)&&ADV[k].when());if(!l.length)return;
-  const ws=l.map(k=>ADV[k].w*(advN(k)?1:2));let t=Math.random()*ws.reduce((a,b)=>a+b,0),id=l[l.length-1];
+  const ws=l.map(k=>ADV[k].w*(advN(k)?1:2)*wxAdvMul(k));let t=Math.random()*ws.reduce((a,b)=>a+b,0),id=l[l.length-1];
   for(let i=0;i<l.length;i++){t-=ws[i];if(t<=0){id=l[i];break}}
   ADVS.acc=0;ADVS.need=rnd(2200,3600);ADVS.cd=40;ADVS.last=id;advRun(ADV[id],'rand');
 }
@@ -3995,6 +4005,9 @@ function guideBody(){
     '開封柳青鋒（劍客，6 級）、杭州蘇杏（遊醫，8 級）、襄陽鐵山（力士，10 級）、桂林白孤（琴師，12 級）可結伴，與其交談即可邀請；同時只能帶一位。',
     '戰鬥中，你出手後同伴自動行動：劍客助攻、遊醫在你氣血偏低時施針、力士擋傷並反擊、琴師施毒。論劍與切磋不帶同伴。',
     '想換人：行囊「狀態」頁最下方按「請某某暫別」，他會回原城，再去找另一位。'])+
+  sec('晝夜與天氣',[
+    '遊戲依你裝置的實際時間分晨、午、昏、夜，畫面右上角顯示時辰與天氣。入夜後四周昏暗，野外遊蕩的敵人更多也更強，閒人歇息，23 點到 5 點多數店家打烊（酒食、客棧照常）。',
+    '天氣有晴、陰、雨、雪、霧，依地區與季節而變。有些隱祕之地要等夜深，或雨霧之時才現身——若走到跟前只聽見一句異樣的提示，換個時辰再來。'])+
   sec('雲端存檔',[
     '標題畫面按「Google 雲端存檔」，用 Google 登入後，存檔會自動同步到雲端。換瀏覽器、換手機，登入同一個帳號就能接著玩。',
     '第一次登入時，若雲端與這個瀏覽器各有一份不同的存檔，會請你選一份；沒選的那份會被取代（被取代的本機存檔會先備份，被覆蓋的雲端存檔也會留一份）。',
@@ -4387,6 +4400,162 @@ function cloudSysBlock(){
   if(CL.st==='off')return h+'<p class="k">此版本無法連上雲端（離線或預覽環境）。請用遊戲的網頁版，才能用 Google 登入並同步存檔。</p>';
   return h+'<p class="'+(CL.err||CL.paused?'red':'k')+'">'+esc((CL.user?'已登入：'+(CL.user.name||'玩家')+'。':'')+clStatus())+'</p>'+
     '<div class="row2" style="flex-wrap:wrap"><button class="btn" data-sys="cloud"'+(CL.st==='ready'?'':' disabled')+'>'+(CL.user?'雲端存檔…':'用 Google 登入…')+'</button></div>';
+}
+/* ===== 晝夜與天氣（1.10）一：核心 =====
+   全由「真實時間＋所在經緯度」確定性算出，不寫進存檔（舊存檔完全不受影響）。
+   同一時段、同一地區，所有玩家看到的天氣相同。測試時可用 window.__JH_NOW（毫秒）覆寫時間。 */
+const WXN={clear:'晴',cloud:'陰',rain:'雨',snow:'雪',fog:'霧'};
+const SHICHEN='子丑寅卯辰巳午未申酉戌亥';
+const wxNow=()=>(typeof window.__JH_NOW==='number'?window.__JH_NOW:Date.now());
+const wxHour=t=>{const d=new Date(t==null?wxNow():t);return d.getHours()+d.getMinutes()/60};
+const wxShi=h=>SHICHEN[Math.floor(((h+1)%24)/2)]+'時';
+const wxSm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+/* 亮度：dark 0（白晝）～1（深夜）；warm 0～1（晨昏的暖色） */
+function wxLight(h){
+  const dark=h>=12?wxSm(18.5,21,h):1-wxSm(4,6.5,h);
+  const bump=(c,w)=>Math.max(0,1-Math.abs(h-c)/w);
+  return{dark,warm:Math.max(bump(18.3,1.6),bump(5.7,1.2))};
+}
+function wxHash(n){n=Math.imul(n^(n>>>15),2246822519);n=Math.imul(n^(n>>>13),3266489917);return((n^(n>>>16))>>>0)/4294967296}
+/* 天氣：三小時一段；地區格內同天氣。北方冬季多雪、南方多雨、西部乾燥、清晨多霧 */
+function wxKind(t,lon,lat){
+  const slot=Math.floor(t/(3*3600e3)),d=new Date(t),mo=d.getMonth(),h=wxHour(t);
+  const cell=Math.floor((lon-73)/9)*10+Math.floor((54-lat)/6);
+  let pSnow=0,pRain=.14,pFog=.08,pCloud=.2;
+  if(lat>=34&&(mo>=11||mo<=1))pSnow=.22;else if(lat>=40&&(mo===10||mo===2))pSnow=.1;
+  if(lat<30){pRain=.26;pFog=.1}
+  if(lon<100){pRain=.04;pCloud=.12;pFog=.04;if(lat>=34&&(mo>=10||mo<=2))pSnow=Math.max(pSnow,.15)}
+  if(h>=4&&h<8)pFog+=.1;
+  if(pSnow>0)pRain*=.3;
+  let x=wxHash(slot*131+cell*7919+1);
+  if((x-=pSnow)<0)return'snow';
+  if((x-=pRain)<0)return'rain';
+  if((x-=pFog)<0)return'fog';
+  if((x-=pCloud)<0)return'cloud';
+  return'clear';
+}
+/* 目前所在的經緯度：大地圖用座標反推；城鎮內用該城的位置 */
+function wxPos(){
+  const p=G.p;if(!p)return[110,34];
+  if(G.mode==='scene'&&G.loc&&LOCS[G.loc])return LOCS[G.loc].ll;
+  return[x2lon(p.x),y2lat(p.y)];
+}
+/* 入門教學村不受晝夜天氣影響 */
+const wxOff=()=>!G.p||G.mode==='title'||(typeof isTut==='function'&&G.loc&&isTut(G.loc));
+function wxState(){
+  if(wxOff())return{h:12,k:'clear',dark:0,warm:0,night:false,shi:'午時',name:'晴',off:true};
+  const lp=wxPos(),t=wxNow(),h=wxHour(t),k=wxKind(t,lp[0],lp[1]),L=wxLight(h);
+  return{h,k,dark:L.dark,warm:L.warm,night:L.dark>.6,shi:wxShi(h),name:WXN[k],off:false};
+}
+/* ---- 玩法影響 ---- */
+const wxNight=()=>{try{return wxState().night}catch(e){return false}};
+const wxFoeMax=()=>wxNight()?7:5;          /* 夜晚遊蕩敵人上限 */
+const wxFoeBonus=()=>wxNight()?1:0;        /* 夜晚敵人等級 +1 */
+const wxSpawnT=()=>wxNight()?.8:1.2;       /* 夜晚刷新較快 */
+/* 店家打烊：真實時間 23:00～05:00（酒食與客棧不打烊） */
+function wxShopClosed(def){
+  if(wxOff()||!def||def.kind==='food')return false;
+  const h=wxHour();return h>=23||h<5;
+}
+/* 夜裡街上閒人（role:'rumor' 且沒有任務）歇息，不在場景裡；有任務的人物一律在 */
+const wxNpcAway=n=>!!n&&n.role==='rumor'&&!(n.q&&n.q.length)&&wxNight();
+/* 奇遇與隱祕之地的時辰／天氣條件：不合時，回傳一句提示；合時回傳 '' */
+const POIWX={
+  siguo:{need:'night',tip:'洞口陰風颯颯，一片漆黑，似乎要等夜深人靜時才看得出端倪。'},
+  zhongnan:{need:'night',tip:'古墓石門緊閉，白日裡尋不到半點縫隙，或許夜裡月光斜照時另有玄機。'},
+  taoyuan:{need:'wet',tip:'此地煙雨未至，洞天不開，似乎要等到雨霧瀰漫之時再來。'},
+  penglai:{need:'wet',tip:'海面晴朗，空空蕩蕩，海市蜃樓總在雲霧迷濛時才現身。'}
+};
+function wxPoiBlock(id){
+  const c=POIWX[id];if(!c||!POI[id])return'';
+  const s=wxState();if(s.off)return'';
+  if(c.need==='night'&&!s.night)return c.tip;
+  if(c.need==='wet'&&s.k!=='rain'&&s.k!=='fog')return c.tip;
+  return'';
+}
+/* 隨機奇遇的權重倍率：夜晚攔路、雨天遇傷者等，讓天氣有感 */
+const ADVWX={toll:{night:2},hurt:{rain:2}};
+function wxAdvMul(id){
+  const c=ADVWX[id];if(!c)return 1;const s=wxState();if(s.off)return 1;
+  return(c.night&&s.night?c.night:1)*(c.rain&&(s.k==='rain'||s.k==='snow')?c.rain:1);
+}
+/* ===== 晝夜與天氣（1.10）二：畫面與音效 =====
+   在 render() 最後呼叫 wxFrame(c)（螢幕座標）：夜色＋燈籠光圈、晨昏暖色、雨絲／雪點／霧，以及 HUD 小字與環境聲。 */
+const WXD={rain:[],snow:[],fog:[],kind:'clear',prev:'clear',mix:1,last:0,st:null,stT:0,txt:''};
+const WXA={src:null,g:null,f:null,ctx:null};
+function wxIntensity(k){return k===WXD.kind?WXD.mix:k===WXD.prev?1-WXD.mix:0}
+function wxEnsure(arr,n,mk){while(arr.length<n)arr.push(mk());if(arr.length>n)arr.length=n}
+function wxLayerRain(c,I,dt){
+  const n=Math.round(VW*VH/6500*I);wxEnsure(WXD.rain,Math.round(VW*VH/6500),()=>({x:rnd(0,VW),y:rnd(0,VH),s:rnd(520,760),l:rnd(13,24)}));
+  c.strokeStyle='rgba(44,58,86,'+(.78*I)+')';c.lineWidth=1.3;c.beginPath();
+  for(let i=0;i<Math.min(n,WXD.rain.length);i++){const r=WXD.rain[i];r.y+=r.s*dt;r.x+=r.s*.2*dt;
+    if(r.y>VH+20){r.y=-20;r.x=rnd(-40,VW)}if(r.x>VW+20)r.x=-20;
+    c.moveTo(r.x,r.y);c.lineTo(r.x-r.l*.2,r.y-r.l)}
+  c.stroke();
+}
+function wxLayerSnow(c,I,dt){
+  const tot=Math.round(VW*VH/9000),n=Math.round(tot*I);wxEnsure(WXD.snow,tot,()=>({x:rnd(0,VW),y:rnd(0,VH),r:rnd(1,2.6),s:rnd(26,58),ph:rnd(0,6)}));
+  c.fillStyle='rgba(252,250,242,'+(.88*I)+')';c.beginPath();
+  for(let i=0;i<Math.min(n,WXD.snow.length);i++){const q=WXD.snow[i];q.y+=q.s*dt;q.ph+=dt*1.4;q.x+=Math.sin(q.ph)*16*dt;
+    if(q.y>VH+6){q.y=-6;q.x=rnd(0,VW)}
+    c.moveTo(q.x+q.r,q.y);c.arc(q.x,q.y,q.r,0,6.283)}
+  c.fill();
+}
+function wxLayerFog(c,I,dt){
+  wxEnsure(WXD.fog,7,()=>({x:rnd(-100,VW),y:rnd(0,VH),r:rnd(180,320),v:rnd(6,16)}));
+  c.fillStyle='rgba(226,222,208,'+(.3*I)+')';c.fillRect(0,0,VW,VH);
+  for(const f of WXD.fog){f.x+=f.v*dt;if(f.x>VW+f.r)f.x=-f.r;
+    const g=c.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r);g.addColorStop(0,'rgba(232,228,214,'+(.46*I)+')');g.addColorStop(1,'rgba(232,228,214,0)');
+    c.fillStyle=g;c.fillRect(f.x-f.r,f.y-f.r,f.r*2,f.r*2)}
+}
+function wxFrame(c){
+  const now=performance.now(),dt=Math.min(.1,(now-(WXD.last||now))/1000);WXD.last=now;
+  if(!G.p||(G.mode!=='over'&&G.mode!=='scene')||wxOff()){if(WXD.txt){WXD.txt='';const e=$('h-wx');if(e)e.textContent=''}return}
+  if(!WXD.st||now-WXD.stT>1000){
+    WXD.st=wxState();WXD.stT=now;
+    if(WXD.st.k!==WXD.kind){WXD.prev=WXD.kind;WXD.kind=WXD.st.k;WXD.mix=0}
+    const tx=WXD.st.shi+'・'+WXD.st.name;if(tx!==WXD.txt){WXD.txt=tx;const e=$('h-wx');if(e)e.textContent=tx}
+    wxAudio(WXD.st);wxFirstHint(WXD.st);
+  }
+  WXD.mix=Math.min(1,WXD.mix+dt/4);
+  const st=WXD.st;c.setTransform(DPR,0,0,DPR,0,0);
+  /* 夜色：整體壓暗，並以玩家為中心留一圈燈籠般的光亮 */
+  if(st.dark>.01){
+    const px=(G.p.x-CAM.x)*Z,py=(G.p.y-CAM.y)*Z,R=Math.max(170,Math.min(VW,VH)*.36);
+    c.fillStyle='rgba(16,22,46,'+(.3*st.dark)+')';c.fillRect(0,0,VW,VH);
+    const g=c.createRadialGradient(px,py,R*.3,px,py,R*1.7);g.addColorStop(0,'rgba(10,14,34,0)');g.addColorStop(1,'rgba(10,14,34,'+(.52*st.dark)+')');
+    c.fillStyle=g;c.fillRect(0,0,VW,VH);
+  }
+  if(st.warm>.02){c.fillStyle='rgba(214,128,60,'+(.13*st.warm)+')';c.fillRect(0,0,VW,VH)}
+  const cl=wxIntensity('cloud'),ra=wxIntensity('rain'),sn=wxIntensity('snow'),fg=wxIntensity('fog');
+  if(cl>0){c.fillStyle='rgba(120,122,132,'+(.08*cl)+')';c.fillRect(0,0,VW,VH)}
+  if(ra>0){c.fillStyle='rgba(60,70,88,'+(.2*ra)+')';c.fillRect(0,0,VW,VH);wxLayerRain(c,ra,dt)}
+  if(sn>0){c.fillStyle='rgba(236,238,244,'+(.07*sn)+')';c.fillRect(0,0,VW,VH);wxLayerSnow(c,sn,dt)}
+  if(fg>0)wxLayerFog(c,fg,dt);
+}
+/* 環境聲：雨沙沙、雪霧時低低的風聲、夜裡極輕的夜風（接在音效軌，音效開關可關） */
+function wxAudio(st){
+  try{
+    if(!AU.ok||AU.off||!AU.ctx||AU.ctx.state!=='running'||!AU.nz)return;
+    const c=AU.ctx,t=c.currentTime;
+    if(!WXA.src||WXA.ctx!==c){
+      const s=c.createBufferSource();s.buffer=AU.nz;s.loop=true;const f=c.createBiquadFilter(),g=c.createGain();
+      f.type='bandpass';f.frequency.value=1500;f.Q.value=.4;g.gain.value=0;s.connect(f);f.connect(g);g.connect(AU.sx);s.start();
+      WXA.src=s;WXA.f=f;WXA.g=g;WXA.ctx=c;
+    }
+    let gain=0,freq=1500;
+    if(st.k==='rain'){gain=.07;freq=2200}else if(st.k==='snow'||st.k==='fog'){gain=.025;freq=380}else if(st.night){gain=.012;freq=300}
+    if(G.mode==='scene')gain*=.6;
+    WXA.f.frequency.setTargetAtTime(freq,t,1);WXA.g.gain.setTargetAtTime(gain,t,1.5);
+  }catch(e){}
+}
+/* 第一次遇到夜晚或雨雪霧時，提示一次（旗標 wxn／wxw 寫在存檔的 flags，舊存檔沒有則視為未見） */
+function wxFirstHint(st){
+  try{
+    if(!G.flags||st.off||uiBusy())return;
+    if(st.night&&!G.flags.wxn){G.flags.wxn=1;toast('夜色漸深，四野昏暗。野外的敵人更多也更強，店家快要打烊了。')}
+    else if((st.k==='rain'||st.k==='snow'||st.k==='fog')&&!G.flags.wxw){G.flags.wxw=1;toast('天色變了：'+(st.k==='rain'?'下起雨來':st.k==='snow'?'飄起雪來':'起了大霧')+'。據說有些隱祕之地，只在特定的天氣或時辰才現身。')}
+  }catch(e){}
 }
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
