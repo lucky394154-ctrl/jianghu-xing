@@ -1514,7 +1514,7 @@ function tryMove(dx,dy){const p=G.p;if(dx&&!blocked(p.x+dx,p.y))p.x+=dx;if(dy&&!
 function updatePlayer(dt){
   const p=G.p,a=axis(),mv=a.x||a.y;
   if(G.mode==='over'&&((G.stuckT=(G.stuckT||0)-dt)<=0)){G.stuckT=.5;if(blocked(p.x,p.y)){unstick();toast('足下無路，移至近處')}} /* 萬一卡進水裡，自動脫困 */
-  let sp=G.mode==='over'?100:118;if(G.mode==='over')sp*=Math.max(.35,TSPD[owT(p.x,p.y)]||1);
+  let sp=G.mode==='over'?100:118;if(G.mode==='over')sp*=Math.max(.35,TSPD[owT(p.x,p.y)]||1);if(mountOn())sp*=MOUNT.mul; /* 坐騎 */
   const rm=runMul(dt,mv);sp*=rm; /* 輕功疾行 */
   if(mv){tryMove(a.x*sp*dt,0);tryMove(0,a.y*sp*dt);p.fx=a.x;p.fy=a.y;if(a.x)p.dir=a.x>0?1:-1;WALK+=dt*(rm>1?1.6:1)}
   const s=stat();p.hp=Math.min(s.mhp,p.hp+dt*s.mhp*.01);p.mp=Math.min(s.mmp,p.mp+(RUN.act?0:dt*s.mmp*.02));
@@ -1562,7 +1562,7 @@ async function goHome(silent){
 const getScene=id=>SC[id]||(SC[id]=isTut(id)?tutScene(id):buildScene(id));
 async function enterLoc(id){
   G.busy=true;sfx('door');await fadeTo(1);
-  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)});
+  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)||npcHid(n)});
   G.p.x=S.spawn.x;G.p.y=S.spawn.y;G.p.fx=0;G.p.fy=-1;G.vis[id]=1;
   await fadeTo(0);const L=LOCS[id];banner(L.n,REG[L.r].n+'．'+L.note);if(typeof onVisit==='function')onVisit(id);G.busy=false;hud();if(typeof autosave==='function')autosave();
 }
@@ -1593,7 +1593,7 @@ function drawEnt(c,e){
   else if(e.k==='npc'){const n=e.n;drawPerson(c,n.x,n.y,{rb:n.look.rb,hr:n.look.hr,wp:n.look.wp,sc:n.look.sc,fl:Math.sin(n.ph)>0?1:-1,t:TIME,z:1});
     const mk=npcMark(n);if(mk){c.save();c.font='bold 17px '+FONT_T;c.textAlign='center';c.textBaseline='middle';c.fillStyle=mk==='!'?'#b0322b':'#a87a2c';c.lineWidth=3;c.strokeStyle='#f4ecd6';const yy=n.y-52+Math.sin(TIME*4)*2;c.strokeText(mk==='!'?'！':'？',n.x,yy);c.fillText(mk==='!'?'！':'？',n.x,yy);c.restore()}}
   else if(e.k==='comp')drawCompField(c,e.f);
-  else if(e.k==='me'){const p=G.p,mv=axis(),o={rb:p.sex==='f'?'#8a3a5a':'#2f4a6a',hr:p.sex==='f'?'long':'bun',wp:'sword',fl:p.dir,t:WALK,mv:mv.x||mv.y,up:p.fy<-.5&&!p.fx};if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y,o)}
+  else if(e.k==='me'){const p=G.p,mv=axis(),o={rb:p.sex==='f'?'#8a3a5a':'#2f4a6a',hr:p.sex==='f'?'long':'bun',wp:'sword',fl:p.dir,t:WALK,mv:mv.x||mv.y,up:p.fy<-.5&&!p.fx};if(mountOn()){drawMount(c,p.x,p.y,p.dir,WALK,o.mv);o.mv=0;o.t=0;if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y-9,o)}else{if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y,o)}}
   else if(e.k==='foe'){const w=e.w,f=FOES[w.foe],sc=w.boss?1.35:1;
     if(f.k==='man')drawPerson(c,w.x,w.y,{rb:f.rb,hr:f.hr,wp:f.wp,fl:w.fl||1,t:TIME,mv:1,sc});else drawBeast(c,w.x,w.y,f.k,{rb:f.rb,fl:w.fl||1,t:TIME,mv:1,sc});
     c.save();c.font='11px '+FONT_B;c.textAlign='center';c.fillStyle=w.boss?'#b0322b':'#2a2620';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.9)';c.strokeText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.fillText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.restore()}
@@ -2849,8 +2849,10 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.10';
+const GAME_VER='1.10.1';
 const CHANGELOG=[
+ {v:'1.10.1',d:'2026/12/21',t:'隱藏任務',a:[
+  ['新','新增一項隱藏任務，沒有任何提示，江湖上自有緣人。完成可得坐騎。']]},
  {v:'1.10',d:'2026/12/20',t:'晝夜與天氣',a:[
   ['新','江湖有了晝夜：依你手機或電腦的實際時間，由晨、午、昏到夜逐漸變色，入夜後四野昏暗，只留身周一圈光亮。畫面右上角顯示時辰與天氣，例如「午時・晴」。'],
   ['新','新增晴、陰、雨、雪、霧五種天氣，依地區與季節而變：北方冬季多雪，南方多雨，西部乾燥，清晨多霧。同一時段、同一地區，所有人看到的天氣相同。雨聲、風聲也會隨之響起。'],
@@ -4556,6 +4558,41 @@ function wxFirstHint(st){
     if(st.night&&!G.flags.wxn){G.flags.wxn=1;toast('夜色漸深，四野昏暗。野外的敵人更多也更強，店家快要打烊了。')}
     else if((st.k==='rain'||st.k==='snow'||st.k==='fog')&&!G.flags.wxw){G.flags.wxw=1;toast('天色變了：'+(st.k==='rain'?'下起雨來':st.k==='snow'?'飄起雪來':'起了大霧')+'。據說有些隱祕之地，只在特定的天氣或時辰才現身。')}
   }catch(e){}
+}
+/* ===== 1.10.1 隱藏任務「尋白龍駒」與坐騎 =====
+   隱藏：草原的「老馬倌」只有在 已擊敗馬幫大當家＋習得輕功＋等級 12 以上 時才會現身（沒有任何任務提示）。
+   獎勵旗標 flags.mount：在大地圖上自動騎馬（速度 ×MOUNT.mul，不耗內力，可與輕功疊加）；進城鎮／場景即下馬。 */
+const MOUNT={mul:1.4,lv:12};
+const hasMount=()=>!!(G.p&&G.flags&&G.flags.mount);
+const mountOn=()=>hasMount()&&G.mode==='over';
+const maguanOpen=()=>!!(G.p&&G.p.lv>=MOUNT.lv&&G.flags&&G.flags.qinggong&&typeof qDone==='function'&&qDone('q_b_mabang'));
+NPCS.push({id:'maguan',loc:'caoyuan',n:'老馬倌',at:'field',look:{rb:'#5a4a38',hr:'white',wp:'none'},hid:maguanOpen,
+ lines:['這片草原的風，我聽了六十年。','白龍駒……你們中原人也聽說過？哼，不是誰都配騎。'],q:['q_mount']});
+Object.assign(QUESTS,{
+q_mount:{n:'尋白龍駒',giver:'maguan',lv:MOUNT.lv,pre:'q_b_mabang',kind:'kill',tg:'lang',cnt:8,reg:'saibei',
+ off:'少年人，馬幫既滅，草原上便只剩一樁心事了。\n塞北深處，有一匹白龍駒，通體如雪，日行千里，三十年來無人能近。它不認金鞍，只認敢與群狼同野、不退半步的人。\n你且去野地擊退八頭餓狼，讓那馬兒看看你的膽氣。回來，老夫替你引見。',
+ dg:'狼還沒殺夠呢。白龍駒眼裡容不得怯懦。',
+ dn:'好！八狼皆退，那馬兒遠遠看了你許久。\n去吧，它已在帳後等你。記住：馬是同伴，不是牲口。\n從今而後，出城上路，白龍駒便隨你馳騁；入城下馬，它自會在城外等候。',
+ rw:{exp:520,g:300,fl:'mount',sys:'【得白龍駒】在大地圖上自動騎乘，速度大增且不耗內力，可與輕功疊加；進入城鎮或場景時自動下馬。'}}
+});
+NPCN.maguan=NPCS.find(x=>x.id==='maguan'); /* 任務對照表要認得新 NPC */
+for(const id in QUESTS){const n=NPCS.find(x=>x.id===QUESTS[id].giver);if(n){n.q=n.q||[];if(!n.q.includes(id))n.q.push(id)}}
+/* 場景進入時：現身條件未達的 NPC 不在場 */
+const npcHid=n=>!!(n&&n.hid&&!n.hid());
+/* 白龍駒：一匹水墨白馬，騎士畫在馬背上 */
+function drawMount(c,x,y,fl,t,mv){
+  const s=mv?Math.sin(t*14)*2:0;
+  c.save();c.translate(x,y);c.scale(fl||1,1);c.lineCap='round';c.lineJoin='round';
+  c.fillStyle='rgba(30,22,10,.24)';c.beginPath();c.ellipse(0,1,19,4.5,0,0,6.3);c.fill();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.1;c.fillStyle='#f4f1e8';
+  for(const [lx,ph] of [[-12,0],[-7,1],[8,1],[13,0]]){c.beginPath();c.moveTo(lx,-9);c.lineTo(lx+(ph?s:-s),0);c.stroke()}
+  c.beginPath();c.ellipse(0,-13,17,7.5,0,0,6.3);c.fill();c.stroke();
+  c.beginPath();c.moveTo(13,-17);c.quadraticCurveTo(21,-24,24,-22);c.lineTo(28,-17);c.quadraticCurveTo(22,-12,15,-9);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#1d1a16';c.beginPath();c.arc(24,-19,1,0,6.3);c.fill();
+  c.beginPath();c.moveTo(14,-20);c.quadraticCurveTo(10,-22,8,-17);c.quadraticCurveTo(12,-15,15,-16);c.fill();
+  c.beginPath();c.moveTo(-16,-15);c.quadraticCurveTo(-24,-12,-22,-4+s*.3);c.lineWidth=2.4;c.stroke();
+  c.fillStyle='#8a3a2a';c.fillRect(-5,-20,10,3);
+  c.restore();
 }
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
