@@ -1,4 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
 <title>江湖行</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap">
@@ -1562,7 +1563,7 @@ async function goHome(silent){
 const getScene=id=>SC[id]||(SC[id]=isTut(id)?tutScene(id):buildScene(id));
 async function enterLoc(id){
   G.busy=true;sfx('door');await fadeTo(1);
-  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)||npcHid(n)});
+  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)||npcHid(n);estSet(n)});
   G.p.x=S.spawn.x;G.p.y=S.spawn.y;G.p.fx=0;G.p.fy=-1;G.vis[id]=1;
   await fadeTo(0);const L=LOCS[id];banner(L.n,REG[L.r].n+'．'+L.note);if(typeof onVisit==='function')onVisit(id);G.busy=false;hud();if(typeof autosave==='function')autosave();
 }
@@ -1732,6 +1733,7 @@ async function completeQuest(id,n){
 }
 async function chat(n){const i=G.flags['l_'+n.id]|0;G.flags['l_'+n.id]=i+1;await say(n.n,n.lines[i%n.lines.length])}
 async function npcTalk(n){
+  if(n.estate)return estateTalk(n); /* 地產牙人／自宅管家（p23_house.js） */
   if(n.comp)return compTalk(n); /* 同伴（p19_comp.js） */
   if(n.tut)return tutTalk(n); /* 入門指引：守村老叟自成一套對話（p18d_tutstory.js） */
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st!=='active'||(q.to||q.giver)!==n.id)continue;
@@ -1840,6 +1842,7 @@ function useItem(id){
     if(p.lv<it.lv){toast('功力不足，需 '+it.lv+' 級方能參悟');return false}
     if(p.skills.includes(it.sk)){toast('此武功已習得');return false}
     delItem(id);p.skills.push(it.sk);toast('參悟「'+SKILLS[it.sk].n+'」！');sfx('learn');hud();tutEvt('manual',id);return true}
+  if(it.t==='recipe')return useRecipeScroll(id);
   if(it.t==='pill')return usePill(id);                                  /* 永久加點丹（p17c_alch.js） */
   if(it.t==='herb'){toast('此乃煉丹之材，可交藥舖藥師入爐煉製');return false}
   return false;
@@ -1888,7 +1891,7 @@ function openMenu(tab){
     const p=G.p,ids=Object.keys(p.inv),order=['med','pill','manual','wpn','arm','herb','good','misc','seal'];let html='<div class="k">身上裝備：'+enhName(p.wpn)+'（攻+'+enhV(p.wpn,'atk')+'）　'+enhName(p.arm)+'（防+'+enhV(p.arm,'df')+'）</div>';
     if(!ids.length)return html+'<p style="margin-top:10px" class="k">行囊空空。</p>';
     for(const t of order){const l=ids.filter(k=>ITEMS[k].t===t);if(!l.length)continue;html+='<h3 style="margin-top:10px">'+TYPEN[t]+'</h3>';
-      l.forEach(k=>{const it=ITEMS[k],act=t==='med'||t==='pill'?'服用':t==='wpn'||t==='arm'?'裝備':t==='manual'?'研讀':'';
+      l.forEach(k=>{const it=ITEMS[k],act=t==='med'||t==='pill'?'服用':t==='wpn'||t==='arm'?'裝備':t==='manual'||t==='recipe'?'研讀':'';
         html+='<div class="item" data-use="'+k+'"><span><b>'+(t==='wpn'||t==='arm'?enhName(k):it.n)+' ×'+p.inv[k]+'</b><small>'+it.d+'</small></span><span class="pr">'+act+'</span></div>'})}
     return html;
   }
@@ -2141,9 +2144,9 @@ async function battle(foeId,lv,opt){
   /* --- 動作 --- */
   const lunge=async who=>{if(who==='p')sfx('slash');const a=BT.A[who],D=(who==='p'?1:-1)*BT.w*.2;await anim(170,u=>{a.ox=D*Math.sin(u*1.5708)})};
   const back=async who=>{const a=BT.A[who],D=a.ox;await anim(200,u=>{a.ox=D*(1-u)})};
-  const hitFoe=m=>{const crit=Math.random()<.1;return{crit,d:Math.max(1,Math.round(s.atk*m*rf()*(crit?1.6:1)-F.df*.55))}};
+  const hitFoe=m=>{const W=typeof wfx==='function'?wfx():{};const crit=Math.random()<.1+(W.crit||0);return{crit,d:Math.max(1,Math.round(s.atk*m*rf()*(crit?1.6+(W.cd||0):1)-F.df*.55))}};
   function foeHit(r,col,big){
-    E.hp=Math.max(0,E.hp-r.d);sfx(r.crit?'crit':'hit');BT.A.e.hit=performance.now();BT.shake=r.crit?10:5;const x=BT.ep.x,y=BT.ep.y-24*BT.sc;
+    E.hp=Math.max(0,E.hp-r.d);{const W=typeof wfx==='function'?wfx():{};if(W.drain&&p.hp>0){const h=Math.max(1,Math.round(r.d*W.drain));p.hp=Math.min(s.mhp,p.hp+h)}}sfx(r.crit?'crit':'hit');BT.A.e.hit=performance.now();BT.shake=r.crit?10:5;const x=BT.ep.x,y=BT.ep.y-24*BT.sc;
     addFx({k:'slash',x,y,dir:1,col,big:r.crit||big,dur:380});addFx({k:'burst',x,y,col:'#b0322b',s:Math.random()*6,dur:380});
     addFx({k:'num',x:x+rnd(-14,14),y:y-30,txt:(r.crit?'暴 ':'')+r.d,col:r.crit?'#b0322b':'#1d1a16',big:r.crit,dur:900});upd();
   }
@@ -2849,8 +2852,22 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.10.1';
+const GAME_VER='1.11.4';
 const CHANGELOG=[
+ {v:'1.11.4',d:'2026/12/25',t:'百工',a:[
+  ['新','新增五種湯藥丹方、五件兵甲鍛法。'],
+  ['新','鍛造的兵刃各有特效（暴擊、吸血等），詳見物品說明。'],
+  ['新','大城的藥舖、鐵匠鋪有時肯高價出讓祕傳殘頁，但手藝不到不賣。']]},
+ {v:'1.11.3',d:'2026/12/23',t:'殘頁',a:[
+  ['新','部分首領身上藏有丹方、鍛譜殘頁，研讀可習得祕傳的丹方與鍛法。']]},
+ {v:'1.11.2',d:'2026/12/23',t:'鍛造台',a:[
+  ['新','宅中可購鍛造台，分四等；有了鍛造等級，可鍛造全新的兵器與衣甲。鐵匠鋪的鍛灶最差，只能鍛粗淺之物。'],
+  ['新','鍛法須先習得：可向鐵匠請教，也可在自宅自由投料摸索。湊不成配方者，材料盡毀，只得廢鐵。']]},
+ {v:'1.11.1',d:'2026/12/22',t:'丹爐',a:[
+  ['新','宅中可購丹爐，分四等；爐愈好，煉丹愈穩，自家煉丹不收爐火錢。藥舖的爐灶最差，高明的丹方須回宅中煉。'],
+  ['新','丹方須先習得：可向藥舖藥師請教，也可在自宅自由投料摸索。湊不成丹方者，材料盡毀，只得藥渣。']]},
+ {v:'1.11',d:'2026/12/21',t:'置宅安居',a:[
+  ['新','各城鎮都有「地產牙人」，花 12000 兩可置宅，一人一處。宅中管家可供歇息，並有儲物箱存放物品。']]},
  {v:'1.10.1',d:'2026/12/21',t:'隱藏任務',a:[
   ['新','新增一項隱藏任務，沒有任何提示，江湖上自有緣人。完成可得坐騎。']]},
  {v:'1.10',d:'2026/12/20',t:'晝夜與天氣',a:[
@@ -3373,6 +3390,7 @@ function forgePreview(id){
 }
 /* 強化一次。回傳 {r:…}：ok 成功／fail 失敗／max 已極境／poor 不堪淬鍊／gold 銀兩不足／mat 材料不足。rf 可換掉亂數（測試用） */
 function forgeTry(id,rf){
+  if(typeof fgGain==='function'&&!forgeTry.__in){forgeTry.__in=1;try{const r=forgeTry(id,rf);if(r&&(r.r==='ok'||r.r==='fail')){const u=fgGain(1,false);if(u.length)toast('手藝精進，鍛造升至 '+u[u.length-1]+' 級')}return r}finally{forgeTry.__in=0}}
   if(!canEnh(id))return{r:'poor'};
   const L=enhLv(id);if(L>=ENH_MAX)return{r:'max'};
   const n=L+1,c=forgeCost(id,n),p=G.p;
@@ -3393,9 +3411,11 @@ SFX.forge=(t,d)=>{[0,.16,.33].forEach((x,i)=>{auBell(t+x,1700+i*230,.2,d,{tau:.4
    openForge 沿用 #shop 浮層（與商店一樣，同時只開一個）。邏輯在 p17_forge.js。 */
 async function smithMenu(nm){
   for(;;){
-    const i=await ask(nm,'掌鎚的師傅停下手中活計，抹了把汗：「客官是要置辦兵刃衣甲，還是把手上的傢伙再淬鍊一番？」',['置辦兵甲','淬鍊強化（兵器、衣甲）','告辭']);
+    const i=await ask(nm,'掌鎚的師傅停下手中活計，抹了把汗：「客官是要置辦兵刃衣甲，還是把手上的傢伙再淬鍊一番？」',['置辦兵甲','淬鍊強化（兵器、衣甲）','鍛造兵甲','請教鍛法','告辭']);
     if(i===0)await openShop({title:nm,kind:'arms',loc:G.loc});
     else if(i===1)await openForge(nm);
+    else if(i===2)await shopForge(nm);
+    else if(i===3)await askSmith(nm);
     else break;
   }
 }
@@ -3501,14 +3521,16 @@ function alcGain(rlv,ok){
   G.flags.alc_lv=L;G.flags.alc_xp=L>=ALC_MAX?0:xp;
   return ups;
 }
-const alchFee=R=>Math.max(5,Math.round(ITEMS[R.out].p*.12));
-const alchRate=R=>Math.min(.97,.6+.08*(alcLv()-R.lv));
+const alchFee=R=>ALC_CTX.home?0:Math.max(5,Math.round(ITEMS[R.out].p*.12));
+const alchRate=R=>Math.min(.97,.6+.08*(alcLv()-R.lv)+.05*ALC_CTX.ft);
 const pillTaken=id=>G.flags['pill_'+id]|0;
 const pillLeft=id=>ITEMS[id].cap-pillTaken(id)-cnt(id);
 /* 煉一爐。回傳 {r:…}：ok／fail／lock 丹道不足／gold 銀兩不足／mat 藥材不足（lack＝缺的）／cap 已達服用上限。rf 可換掉亂數（測試用） */
 function alchTry(out,rf){
   const R=RECIPE[out];if(!R)return{r:'none'};
+  if(!recipeKnown(out))return{r:'unk',R};
   if(alcLv()<R.lv)return{r:'lock',R};
+  if((R.ft|0)>ALC_CTX.ft)return{r:'furn',R};
   if(ITEMS[out].t==='pill'&&pillLeft(out)<=0)return{r:'cap',R};
   const fee=alchFee(R);if(G.p.gold<fee)return{r:'gold',R,fee};
   const lack=Object.keys(R.m).filter(k=>cnt(k)<R.m[k]);if(lack.length)return{r:'mat',R,lack};
@@ -3533,21 +3555,25 @@ SFX.brewfail=(t,d)=>{auNz(t,.45,d,{type:'lowpass',f:700,f2:200,q:.8,v:.4,a:.01})
    openAlchemy 沿用 #shop 浮層。邏輯、丹方在 p17c_alch.js。 */
 async function medMenu(nm){
   for(;;){
-    const i=await ask(nm,'藥師從藥櫃後探出頭來：「客官是抓藥買丹，還是帶了藥材，要老朽代為入爐煉丹？」',['抓藥買丹','請藥師煉丹','告辭']);
+    const i=await ask(nm,'藥師從藥櫃後探出頭來：「客官是抓藥買丹，還是帶了藥材，要老朽代為入爐煉丹？」',['抓藥買丹','請藥師煉丹','請教丹方','告辭']);
     if(i===0)await openShop({title:nm,kind:'med',loc:G.loc});
     else if(i===1)await openAlchemy(nm);
+    else if(i===2)await askRecipe(nm);
     else break;
   }
 }
 const alchEff=it=>it.t==='pill'?'屬性點 +'+it.pt+'（至多服 '+it.cap+' 枚）':[it.hp?'氣血 +'+it.hp:'',it.mp?'內力 +'+it.mp:'',it.cure?'解毒':''].filter(Boolean).join('　');
 function openAlchemy(title){
   return new Promise(res=>{
+    ALC_CTX.ft=0;ALC_CTX.home=false;
     const el=$('shop'),reg=LOCS[G.loc].r;let qty=1,msg='';
     const h={esc:close,act:()=>{}};uiPush(h);el.hidden=false;
     function close(){uiPop(h);el.hidden=true;el.innerHTML='';el.onclick=null;hud();res()}
     const mats=R=>Object.keys(R.m).map(k=>{const n=R.m[k],have=cnt(k),t=ITEMS[k].n+' '+n+'（有 '+have+'）';return have<n?'<span class="red">'+esc(t)+'</span>':esc(t)}).join('、');
     function row(R){
+      if(!recipeKnown(R.out))return'';
       const it=ITEMS[R.out],L=alcLv();
+      if((R.ft|0)>0)return'<div class="item" style="cursor:default;opacity:.62"><span><b>'+esc(it.n)+'</b><small>'+esc(alchEff(it))+'<br>藥材：'+mats(R)+'<br>店舖爐灶太差，須自宅的「'+FURN_ALC[R.ft].n+'」以上</small></span><span class="pr k">宅中煉</span></div>';
       if(L<R.lv)return'<div class="item" style="cursor:default;opacity:.62"><span><b>'+esc(it.n)+'</b><small>'+esc(alchEff(it))+'<br>藥材：'+mats(R)+'<br>需丹道 '+R.lv+' 級方可煉製</small></span><span class="pr k">未解</span></div>';
       if(it.t==='pill'&&pillLeft(R.out)<=0)return'<div class="item" style="cursor:default"><span><b>'+esc(it.n)+'</b><small>'+esc(alchEff(it))+'<br>已服 '+pillTaken(R.out)+'、行囊 '+cnt(R.out)+'，已足額，再煉無益。</small></span><span class="pr k">足額</span></div>';
       const own=it.t==='pill'?'　已服 '+pillTaken(R.out)+'、行囊 '+cnt(R.out):cnt(R.out)?'　行囊 '+cnt(R.out):'';
@@ -3559,7 +3585,7 @@ function openAlchemy(title){
       el.innerHTML='<div class="panel"><div class="tabs"><h3 style="margin:0">'+esc(title)+'．煉丹</h3><span class="k">銀 '+G.p.gold+' 兩</span><button class="btn x" data-x="1">離開</button></div>'+
         '<div class="mbody"><p style="margin:0 0 4px"><b>丹道 '+L+' 級</b>〈'+ALC_TITLE[L]+'〉　<span class="k">'+prog+'</span></p>'+
         '<div style="min-height:1.7em;margin-bottom:4px">'+esc(msg)+'</div>'+
-        '<h3>丹方</h3>'+RECIPES.map(row).join('')+
+        '<h3>丹方（已習得）</h3>'+RECIPES.map(row).join('')+
         '<h3 style="margin-top:12px">藥材（此舖有售）　<span style="white-space:nowrap">'+[1,5,10].map(n=>'<button class="btn'+(qty===n?' on':'')+'" data-q="'+n+'" style="min-height:34px;padding:.2em .7em">×'+n+'</button>').join(' ')+'</span></h3>'+herbStock(reg).map(herbRow).join('')+
         '<p class="k" style="margin-top:10px;font-size:13.5px;line-height:1.6">煉丹之法：備齊藥材，付爐火錢，由藥師入爐。丹道愈高，成功愈穩，亦解更高明的丹方。失敗者藥材退回一半（單枚者不損），爐火錢不退，仍可增長歷練。靈芝、何首烏、天山雪蓮等珍藥，各地藥舖所售不同；人參、蟲草、珍珠見於貨舖。</p></div></div>';
     }
@@ -4594,6 +4620,62 @@ function drawMount(c,x,y,fl,t,mv){
   c.fillStyle='#8a3a2a';c.fillRect(-5,-20,10,3);
   c.restore();
 }
+/* ===== 1.11 據點：買地建屋 =====
+   各城鎮（城、村）都有「地產牙人」；花 HOUSE.price 兩可在該地置宅，一個存檔一處。
+   置宅後，該地牙人換成「自宅管家」：歇息（免費盡復、記為歸處）、儲物箱。
+   存檔：只用既有的 flags —— flags.house＝宅院所在地 id；flags.stash＝{物品id:數量}。舊存檔沒有＝尚未置宅。 */
+const HOUSE={price:12000,page:5};
+const houseLoc=()=>(G.flags&&LOCS[G.flags.house]?G.flags.house:'');
+const hasHouse=()=>!!houseLoc();
+const stashOf=()=>{if(!G.flags.stash||typeof G.flags.stash!=='object')G.flags.stash={};return G.flags.stash};
+const isEstate=n=>!!(n&&n.estate);
+for(const id in LOCS){const L=LOCS[id];if(L.kind!=='city'&&L.kind!=='village')continue;
+  const n={id:'estate_'+id,loc:id,n:'地產牙人',at:L.kind==='city'?[23,17.5]:[18,14.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,
+    lines:['置產安居，方是長久之計。']};
+  NPCS.push(n);NPCN[n.id]=n}
+/* 場景進入時依是否置宅改名 */
+function estSet(n){if(!isEstate(n))return;n.n=(hasHouse()&&houseLoc()===n.loc)?'自宅管家':'地產牙人'}
+async function estateTalk(n){
+  const here=houseLoc()===G.loc;
+  if(!hasHouse()){
+    await say(n.n,'這位少俠，想在'+LOCS[G.loc].n+'置一處宅院麼？\n地基、屋舍、院牆，一應俱全，只收 '+HOUSE.price+' 兩。\n一旦置下，便是你在江湖上的落腳處：可歇息，可存物，往後還能添置丹爐與鍛台。\n只是此事一生僅此一處，少俠須想清楚了。');
+    const i=await ask(n.n,'置宅於'+LOCS[G.loc].n+'？（'+HOUSE.price+' 兩）',['置宅','容我三思']);
+    if(i!==0)return;
+    if(G.p.gold<HOUSE.price){await say(n.n,'少俠囊中尚欠 '+(HOUSE.price-G.p.gold)+' 兩，待攢夠了再來。');return}
+    G.p.gold-=HOUSE.price;G.flags.house=G.loc;hud();sfx('quest');estSet(n);
+    await say('','你在'+LOCS[G.loc].n+'置下一處宅院。\n往後尋「自宅管家」，便可入內歇息、存放物品。');
+    if(typeof autosave==='function')autosave(true);return}
+  if(!here){await say(n.n,'少俠的宅院在「'+LOCS[houseLoc()].n+'」，此地便不必再置了。');return}
+  for(;;){
+    const i=await ask(n.n,'少主回來了。宅中一切妥當，有何吩咐？',['歇息（傷勢內力盡復，記為歸處）','儲物箱','丹爐','鍛造台','告辭']);
+    if(i===0){await fadeTo(1);const s=stat();G.p.hp=s.mhp;G.p.mp=s.mmp;G.home=G.loc;await fadeTo(0);hud();toast('一夜好眠，傷勢內力盡復');sfx('inn');if(typeof autosave==='function')autosave(true)}
+    else if(i===1)await stashMenu(n);
+    else if(i===2)await homeAlch(n);
+    else if(i===3)await homeForge(n);
+    else break}
+}
+/* ===== 儲物箱（1.11）：把行囊的東西存進宅院，或取回 ===== */
+const stashable=id=>{const it=ITEMS[id];return !!it&&it.t!=='seal'};
+async function stashMenu(n){
+  for(;;){
+    const i=await ask(n.n,'儲物箱：行囊存 '+Object.keys(G.p.inv).length+' 種，箱中存 '+Object.keys(stashOf()).length+' 種。',['存入物品','取出物品','返回']);
+    if(i===0)await stashPick(n,true);else if(i===1)await stashPick(n,false);else break}
+}
+async function stashPick(n,put){
+  const st=stashOf();let pg=0;
+  for(;;){
+    const src=put?G.p.inv:st,ids=Object.keys(src).filter(k=>ITEMS[k]&&(!put||stashable(k)));
+    if(!ids.length){await say(n.n,put?'行囊中沒有可存的東西。':'箱中空空如也。');return}
+    const pages=Math.ceil(ids.length/HOUSE.page);pg=Math.min(pg,pages-1);
+    const cur=ids.slice(pg*HOUSE.page,(pg+1)*HOUSE.page),opt=cur.map(k=>ITEMS[k].n+' ×'+src[k]);
+    if(pages>1)opt.push('換頁（'+(pg+1)+'/'+pages+'）');opt.push('返回');
+    const i=await ask(n.n,put?'存入哪一件？（整堆存入）':'取出哪一件？（整堆取出）',opt);
+    if(i<cur.length){const k=cur[i],c=src[k];
+      if(put){delItem(k,c);st[k]=(st[k]||0)+c}else{delete st[k];addItem(k,c)}
+      toast((put?'存入「':'取出「')+ITEMS[k].n+'」×'+c);hud()}
+    else if(pages>1&&i===cur.length)pg=(pg+1)%pages;
+    else return}
+}
 /* ===== 開機：標題畫面、新遊戲、存檔、啟動 ===== */
 const SAVEKEY='jianghu_wuxia_save_v1';
 function snapshot(){
@@ -4702,6 +4784,350 @@ async function titleStart(btn,tut){
   TUTMODE=tut?1:0;$('t-cre-h').textContent=tut?'入門指引':'初入江湖';$('t-go').textContent=tut?'入無名村':'仗劍而行';
   $('t-box').hidden=true;$('t-create').hidden=false;$('t-name').focus();$('t-name').select();
 }
+/* ===== 1.11.1 丹爐與配方 =====
+   丹爐五檔：0＝藥舖店爐（最差）；自宅可購 1 土爐／2 銅爐／3 玄鐵爐／4 九轉玉爐（flags.furn_a）。
+   每個丹方有所需爐等 ft；丹道等級 alc_lv（既有）仍決定可否煉製。爐越好成功率越高（每級 +5%）；在自宅煉丹不收爐火錢。
+   配方需「習得」才能直接煉：基礎方（丹道 1 級）人人會；其餘靠 (1) 在自宅自由煉製湊對材料而發現、(2) 向藥舖藥師請教。
+   自由煉製湊不出丹方：投入材料全數耗盡，只得一份藥渣（並得微量歷練）。 */
+const FURN_ALC=[{n:'店舖爐灶',p:0},{n:'土爐',p:1500},{n:'銅爐',p:4000},{n:'玄鐵爐',p:8000},{n:'九轉玉爐',p:12000}];
+const ALC_CTX={ft:0,home:false};
+ITEMS.yaozha={n:'藥渣',t:'misc',p:1,d:'藥材亂煉而成的殘渣，毫無藥力。'};
+const RFT={peiyuan:0,ningshen:0,qingdu:0,dahuan:1,huxin:1,huitian:2,juqi:2,xisui:3,jiuzhuan:3,xuelianlu:4,zaohua:4};
+RECIPES.forEach(r=>{r.ft=RFT[r.out]|0;if(ITEMS[r.out].t==='pill')r.hid=1});
+const furnA=()=>{const v=G.flags.furn_a|0;return v<0?0:v>4?4:v};
+function alcGrand(){if(G.flags.rk_g===undefined)G.flags.rk_g=(G.flags.alc_lv|0)>1?1:0;return G.flags.rk_g}
+const recipeKnown=out=>{const R=RECIPE[out];return !!R&&(R.lv<=1||!!G.flags['rk_'+out]||(alcGrand()&&R.lv<=alcLv()&&!R.hid))};
+const learnRecipe=out=>{G.flags['rk_'+out]=1};
+/* 通用分頁選單：items＝[{t:文字,v:值}]，回傳所選 v；返回／離開傳回 null。extra＝額外固定選項[{t,v}]（排在最後） */
+async function askPage(nm,text,items,extra,per=5){
+  let pg=0;const ex=extra||[];
+  for(;;){
+    const pages=Math.max(1,Math.ceil(items.length/per));pg=Math.min(pg,pages-1);
+    const cur=items.slice(pg*per,(pg+1)*per),opt=cur.map(x=>x.t);
+    if(pages>1)opt.push('換頁（'+(pg+1)+'/'+pages+'）');ex.forEach(x=>opt.push(x.t));opt.push('返回');
+    const i=await ask(nm,text,opt);
+    if(i<cur.length)return cur[i].v;
+    let j=i-cur.length;
+    if(pages>1){if(j===0){pg=(pg+1)%pages;continue}j--}
+    if(j<ex.length)return ex[j].v;
+    return null}
+}
+const matText=R=>Object.keys(R.m).map(k=>ITEMS[k].n+'×'+R.m[k]).join('、');
+/* ---- 自宅丹爐 ---- */
+async function homeAlch(n){
+  for(;;){
+    const t=furnA();
+    if(t===0){
+      const f=FURN_ALC[1];
+      const i=await ask(n.n,'宅中尚無丹爐。\n添一座「'+f.n+'」要 '+f.p+' 兩，自己煉丹不必再付爐火錢，成功率也比店舖好。',['購置「'+f.n+'」（'+f.p+' 兩）','返回']);
+      if(i!==0)return;
+      if(G.p.gold<f.p){await say(n.n,'銀兩尚欠 '+(f.p-G.p.gold)+' 兩。');return}
+      G.p.gold-=f.p;G.flags.furn_a=1;hud();sfx('quest');await say('','宅中添了一座「'+f.n+'」。\n往後可在此煉丹，亦可試著自行摸索丹方。');continue}
+    const nx=t<4?FURN_ALC[t+1]:null,L=alcLv();
+    const opt=['煉製已知丹方','自由煉製（摸索新丹方）'];if(nx)opt.push('升級為「'+nx.n+'」（'+nx.p+' 兩）');opt.push('返回');
+    const i=await ask(n.n,'「'+FURN_ALC[t].n+'」　丹道 '+L+' 級〈'+ALC_TITLE[L]+'〉　歷練 '+(L>=ALC_MAX?'已臻極境':alcXp()+'／'+alcNeed(L))+'\n成功率加成 +'+(t*5)+'%，爐火錢全免。',opt);
+    if(i===0)await homeBrew(n);else if(i===1)await homeFree(n);
+    else if(i===2&&nx){
+      if(G.p.gold<nx.p){await say(n.n,'銀兩尚欠 '+(nx.p-G.p.gold)+' 兩。');continue}
+      const ok=await ask(n.n,'將「'+FURN_ALC[t].n+'」換成「'+nx.n+'」，要 '+nx.p+' 兩。舊爐拆去，不能退。',['就這麼辦','再想想']);
+      if(ok===0){G.p.gold-=nx.p;G.flags.furn_a=t+1;hud();sfx('quest');toast('丹爐升為「'+nx.n+'」')}}
+    else return}
+}
+function alcMsg(r,out){
+  if(r.r==='ok')return '爐火正旺，丹香四溢——煉成「'+ITEMS[out].n+'」！';
+  if(r.r==='fail')return '火候失控，這一爐廢了。藥材退回一半（單枚者未損）。';
+  if(r.r==='lock')return '丹道尚淺，須 '+r.R.lv+' 級方能煉此丹。';
+  if(r.r==='furn')return '爐火不足，此丹須「'+FURN_ALC[r.R.ft].n+'」以上。';
+  if(r.r==='mat')return '藥材不足，尚缺：'+r.lack.map(k=>ITEMS[k].n).join('、')+'。';
+  if(r.r==='cap')return '此丹你已服用（或備）足額，再煉無益。';
+  if(r.r==='unk')return '你還不會這個丹方。';
+  return '煉製未成。';
+}
+async function doBrew(n,out){
+  ALC_CTX.ft=furnA();ALC_CTX.home=true;
+  const r=alchTry(out);
+  if(r.r==='ok')sfx('brew');else if(r.r==='fail')sfx('brewfail');
+  let m=alcMsg(r,out);
+  if(r.ups&&r.ups.length){const nl=r.ups[r.ups.length-1];m+='\n丹道精進，晉至 '+nl+' 級〈'+ALC_TITLE[nl]+'〉！';setTimeout(()=>sfx('levelup'),650)}
+  hud();await say('',m);
+}
+async function homeBrew(n){
+  for(;;){
+    const items=RECIPES.filter(R=>recipeKnown(R.out)).map(R=>{const it=ITEMS[R.out];
+      const bad=alcLv()<R.lv?'（丹道不足）':R.ft>furnA()?'（爐火不足）':'';
+      return{t:it.n+'　'+matText(R)+bad,v:R.out}});
+    if(!items.length){await say(n.n,'你還沒有可煉的丹方。');return}
+    const out=await askPage(n.n,'煉哪一種？（行囊藥材會在煉製時扣除）',items);
+    if(!out)return;await doBrew(n,out)}
+}
+/* ---- 自由煉製：投入任意材料；恰好湊成某丹方則得之，否則全耗成藥渣 ---- */
+const potable=id=>{const it=ITEMS[id];return !!it&&!['seal','manual','wpn','arm'].includes(it.t)};
+function recipeOf(sel){
+  const ks=Object.keys(sel);
+  return RECIPES.find(R=>{const rk=Object.keys(R.m);return rk.length===ks.length&&rk.every(k=>sel[k]===R.m[k])})||null}
+async function homeFree(n){
+  const sel={};const tot=()=>Object.values(sel).reduce((a,b)=>a+b,0);
+  for(;;){
+    const ids=Object.keys(G.p.inv).filter(k=>potable(k)&&cnt(k)>(sel[k]||0));
+    const pot=Object.keys(sel).map(k=>ITEMS[k].n+'×'+sel[k]).join('、')||'（空）';
+    const items=ids.map(k=>({t:ITEMS[k].n+'（餘 '+(cnt(k)-(sel[k]||0))+'）',v:k}));
+    const v=await askPage(n.n,'爐中：'+pot+'\n投入哪一味？（至多 8 份；湊不成丹方，材料盡毀）',tot()>=8?[]:items,[{t:'起爐',v:'@go'},{t:'清空重來',v:'@clr'}]);
+    if(v===null)return;
+    if(v==='@clr'){for(const k in sel)delete sel[k];continue}
+    if(v!=='@go'){sel[v]=(sel[v]||0)+1;continue}
+    if(!tot()){await say(n.n,'爐中空空，煉什麼？');continue}
+    const R=recipeOf(sel);
+    if(R){
+      if(alcLv()<R.lv||R.ft>furnA()){
+        await say('','藥性隱隱相合，似是一種丹方，卻覺'+(alcLv()<R.lv?'功力':'爐火')+'尚欠，不敢貿然起爐。\n（材料未動。）');return}
+      const first=!recipeKnown(R.out);learnRecipe(R.out);
+      if(first)toast('悟得丹方：「'+ITEMS[R.out].n+'」');
+      await doBrew(n,R.out);return}
+    /* 湊不成丹方：材料全耗，得藥渣 */
+    for(const k in sel)delItem(k,sel[k]);addItem('yaozha');
+    ALC_CTX.ft=furnA();const ups=alcGain(0,false);sfx('brewfail');hud();
+    await say('','一爐亂煉，投入的藥材盡數化為焦黑殘渣。\n得「藥渣」×1，聊勝於無的一點歷練。'+(ups.length?'\n丹道精進，晉至 '+ups[ups.length-1]+' 級！':''));return}
+}
+
+/* ===== 1.11.1 藥師請教丹方 =====
+   向藥舖藥師花錢學丹方（丹道等級夠的非祕傳方）；也可聽藥師說些閒話，得知某個未知丹方的部分材料作為線索。 */
+const teachFee=R=>60*R.lv*R.lv+40;
+async function askRecipe(nm){
+  for(;;){
+    const unk=RECIPES.filter(R=>!recipeKnown(R.out));
+    const can=unk.filter(R=>!R.hid&&R.lv<=alcLv());
+    const i=await ask(nm,'藥師捋著鬍子：「丹方一道，講究個緣分。客官想問什麼？」',['請老朽傳授丹方','聽聽閒話（尋些線索）','購祕傳丹方殘頁','告辭']);
+    if(i===2){await buyScrolls(nm,'alc');continue}
+    if(i===0){
+      if(!can.length){await say(nm,'你這個火候，老朽能教的都教了。再精進些，再來。\n（有些祕傳丹方，需自己摸索。）');continue}
+      const v=await askPage(nm,'傳授哪一方？（銀 '+G.p.gold+' 兩）',can.map(R=>({t:ITEMS[R.out].n+'　束脩 '+teachFee(R)+' 兩',v:R.out})));
+      if(!v)continue;const R=RECIPE[v];
+      if(G.p.gold<teachFee(R)){await say(nm,'束脩尚欠 '+(teachFee(R)-G.p.gold)+' 兩。');continue}
+      G.p.gold-=teachFee(R);learnRecipe(v);hud();sfx('quest');
+      await say(nm,'「'+ITEMS[v].n+'」要這些藥材：'+matText(R)+'。\n記牢了，火候自己去磨。」');toast('習得丹方：「'+ITEMS[v].n+'」')}
+    else if(i===1){
+      if(!unk.length){await say(nm,'「該說的都說給你了，丹道在你手上。」');continue}
+      const R=unk[Math.floor(Math.random()*unk.length)],ks=Object.keys(R.m),a=ITEMS[ks[0]].n,c=ITEMS[ks[ks.length-1]].n;
+      await say(nm,'「老朽聽人說過，'+(ks.length>1?'「'+a+'」配上「'+c+'」':'單用「'+a+'」')+'，再添些別的，能煉出'+(ITEMS[R.out].t==='pill'?'永固根基的':'療傷養氣的')+'丹藥。至於怎麼配、配多少……那得你自己去試。」')}
+    else return}
+}
+
+/* ===== 1.11.2 鍛造台與鍛造新兵甲 =====
+   鍛造台五檔：0＝鐵匠鋪店灶（最差）；自宅可購 1 石砧／2 銅砧／3 玄鐵砧／4 天工鍛台（flags.furn_f）。
+   鍛造等級 fg_lv（1～10，歷練 fg_xp；與人物等級、既有淬鍊強化分開）決定能鍛什麼；爐等 ft 也要夠。
+   鍛造配方須習得：基礎方（鍛造 1 級）人人會；其餘靠 (1) 自宅自由投料湊對材料而發現、(2) 向鐵匠請教（祕傳神兵不能教）。
+   自由投料湊不成配方：材料全耗，只得廢鐵（微量歷練）。成功率＝.6＋.08×（鍛造等級−配方等級）＋.05×爐等，上限 97%。
+   失敗：材料退回一半（單件不損）；在鐵匠鋪鍛造要付爐火錢，在自宅免費。 */
+const FURN_FG=[{n:'店舖鍛灶',p:0},{n:'石砧',p:1500},{n:'銅砧',p:4000},{n:'玄鐵砧',p:8000},{n:'天工鍛台',p:12000}];
+const FG_CTX={ft:0,home:false},FG_MAX=10;
+const FG_TITLE=['','學徒','見習','熟手','匠人','良匠','名匠','巧匠','大匠','宗師','神匠'];
+Object.assign(ITEMS,{
+  feitie:{n:'廢鐵',t:'misc',p:2,d:'亂鍛而成的鐵疙瘩，毫無用處。'},
+  duan_jian:{n:'鍛鐵劍',t:'wpn',p:170,atk:7,d:'自家鍛出的鐵劍，粗中見巧。'},
+  qinggang:{n:'青鋼劍',t:'wpn',p:420,atk:12,d:'青鋼百鍊，劍身泛著冷光。'},
+  hanyue:{n:'寒月刀',t:'wpn',p:880,atk:17,spd:1,d:'刀身如一彎寒月，掄起來沒什麼分量。'},
+  xuantie:{n:'玄鐵重劍',t:'wpn',p:1900,atk:26,d:'玄鐵所鑄，重逾百斤，大巧不工。'},
+  tiangong:{n:'天工神兵',t:'wpn',p:4200,atk:34,spd:2,d:'集百鍊之長、天外隕鐵之精，鍛成時隱有龍吟。'},
+  ying_pi:{n:'硬皮甲',t:'arm',p:140,df:4,hp:12,d:'狼皮鞣製，加以鐵片鑲嵌。'},
+  lian_jia:{n:'鎖子甲',t:'arm',p:460,df:7,hp:20,d:'鐵環相扣，刀劍難入。'},
+  mingguang:{n:'明光鎧',t:'arm',p:980,df:10,hp:35,d:'護心鏡錚亮如明鏡。'},
+  xuan_kai:{n:'玄鐵鎧',t:'arm',p:2100,df:14,hp:50,d:'玄鐵為甲，穿上猶如一座鐵塔。'},
+  tiancan:{n:'天蠶寶衣',t:'arm',p:4300,df:18,hp:70,spd:2,d:'天蠶絲織就、隕鐵細片綴成，輕若無物，堅逾精鋼。'}
+});
+/* 配方：lv＝所需鍛造等級；ft＝所需鍛台等級；m＝材料；hid＝祕傳（不可由鐵匠傳授） */
+const FG_REC=[
+  {out:'duan_jian',lv:1,ft:0,m:{jingtie:3,langpi:1}},
+  {out:'ying_pi',lv:1,ft:0,m:{langpi:4,jingtie:1}},
+  {out:'qinggang',lv:2,ft:1,m:{jingtie:5,langpi:2}},
+  {out:'lian_jia',lv:3,ft:1,m:{jingtie:5,langpi:2,silver:1}},
+  {out:'hanyue',lv:4,ft:2,m:{jingtie:6,jade:1,fur:1}},
+  {out:'mingguang',lv:5,ft:2,m:{jingtie:7,fur:2,silk:1}},
+  {out:'xuantie',lv:6,ft:3,m:{jingtie:8,yuntie:1,silver:1}},
+  {out:'xuan_kai',lv:7,ft:3,m:{jingtie:8,yuntie:2,fur:2}},
+  {out:'tiangong',lv:8,ft:4,m:{jingtie:10,yuntie:2,jade:2,pearl:1},hid:1},
+  {out:'tiancan',lv:9,ft:4,m:{jingtie:6,yuntie:2,silk:4,pearl:1},hid:1}
+];
+const FG_R={};FG_REC.forEach(r=>{FG_R[r.out]=r});
+const furnF=()=>{const v=G.flags.furn_f|0;return v<0?0:v>4?4:v};
+const fgLv=()=>{const v=G.flags.fg_lv|0;return v<1?1:v>FG_MAX?FG_MAX:v};
+const fgNeed=L=>25*L;
+const fgXp=()=>fgLv()>=FG_MAX?0:Math.max(0,G.flags.fg_xp|0);
+function fgGain(rlv,ok){
+  let L=fgLv(),xp=fgXp()+(ok?6+4*rlv:3+2*rlv);const ups=[];
+  while(L<FG_MAX&&xp>=fgNeed(L)){xp-=fgNeed(L);L++;ups.push(L)}
+  G.flags.fg_lv=L;G.flags.fg_xp=L>=FG_MAX?0:xp;return ups}
+const fgKnown=out=>{const R=FG_R[out];return !!R&&(R.lv<=1||!!G.flags['fk_'+out])};
+const fgLearn=out=>{G.flags['fk_'+out]=1};
+const fgFee=R=>FG_CTX.home?0:Math.max(10,Math.round(ITEMS[R.out].p*.1));
+const fgRate=R=>Math.min(.97,.6+.08*(fgLv()-R.lv)+.05*FG_CTX.ft);
+const fgMat=R=>Object.keys(R.m).map(k=>ITEMS[k].n+'×'+R.m[k]).join('、');
+function fgEff(it){return [it.atk?'攻擊 +'+it.atk:'',it.df?'防禦 +'+it.df:'',it.hp?'氣血 +'+it.hp:'',it.spd?'身法 +'+it.spd:''].filter(Boolean).join('　')}
+/* 鍛一件。回傳 {r:…}：unk／lock／furn／gold／mat／ok／fail。rf 可換亂數（測試用） */
+function fgTry(out,rf){
+  const R=FG_R[out];if(!R)return{r:'none'};
+  if(!fgKnown(out))return{r:'unk',R};
+  if(fgLv()<R.lv)return{r:'lock',R};
+  if(R.ft>FG_CTX.ft)return{r:'furn',R};
+  const fee=fgFee(R);if(G.p.gold<fee)return{r:'gold',R,fee};
+  const lack=Object.keys(R.m).filter(k=>cnt(k)<R.m[k]);if(lack.length)return{r:'mat',R,lack};
+  const ok=(rf||Math.random)()<fgRate(R);
+  G.p.gold-=fee;
+  if(ok){for(const k in R.m)delItem(k,R.m[k]);addItem(out)}
+  else for(const k in R.m)delItem(k,Math.floor(R.m[k]/2));
+  return{r:ok?'ok':'fail',R,fee,ups:fgGain(R.lv,ok)}}
+function fgMsg(r,out){
+  if(r.r==='ok')return '錘落火星四濺，淬水白煙騰起——鍛成「'+ITEMS[out].n+'」！';
+  if(r.r==='fail')return '火候差了一線，這一爐廢了。材料退回一半（單件者未損）。';
+  if(r.r==='lock')return '手藝尚淺，須鍛造 '+r.R.lv+' 級方能鍛此物。';
+  if(r.r==='furn')return '鍛台不夠硬，此物須「'+FURN_FG[r.R.ft].n+'」以上。';
+  if(r.r==='gold')return '銀兩不足，爐火錢須 '+r.fee+' 兩。';
+  if(r.r==='mat')return '材料不足，尚缺：'+r.lack.map(k=>ITEMS[k].n).join('、')+'。';
+  if(r.r==='unk')return '你還不會這個鍛法。';
+  return '鍛造未成。'}
+async function doForge(out){
+  const r=fgTry(out);
+  if(r.r==='ok')sfx('quest');else if(r.r==='fail')sfx('brewfail');
+  let m=fgMsg(r,out);
+  if(r.ups&&r.ups.length){const nl=r.ups[r.ups.length-1];m+='\n手藝精進，晉至鍛造 '+nl+' 級〈'+FG_TITLE[nl]+'〉！';setTimeout(()=>sfx('levelup'),650)}
+  hud();await say('',m)}
+/* 已知配方清單 → 選一種鍛 */
+async function forgeBrew(nm){
+  for(;;){
+    const items=FG_REC.filter(R=>fgKnown(R.out)).map(R=>{const it=ITEMS[R.out];
+      const bad=fgLv()<R.lv?'（手藝不足）':R.ft>FG_CTX.ft?'（鍛台不夠）':'';
+      return{t:it.n+'　'+fgEff(it)+'\n　'+fgMat(R)+(FG_CTX.home?'':'　爐火 '+fgFee(R)+' 兩')+bad,v:R.out}});
+    const out=await askPage(nm,'鍛哪一件？（成功率隨手藝與鍛台提高；材料於鍛造時扣除）',items);
+    if(!out)return;await doForge(out)}
+}
+/* 自由投料：湊成某配方則得之，否則材料全耗成廢鐵 */
+const fgPotable=id=>{const it=ITEMS[id];return !!it&&!['seal','manual','wpn','arm'].includes(it.t)};
+const fgRecipeOf=sel=>{const ks=Object.keys(sel);return FG_REC.find(R=>{const rk=Object.keys(R.m);return rk.length===ks.length&&rk.every(k=>sel[k]===R.m[k])})||null};
+async function forgeFree(nm){
+  const sel={};const tot=()=>Object.values(sel).reduce((a,b)=>a+b,0);
+  for(;;){
+    const ids=Object.keys(G.p.inv).filter(k=>fgPotable(k)&&cnt(k)>(sel[k]||0));
+    const pot=Object.keys(sel).map(k=>ITEMS[k].n+'×'+sel[k]).join('、')||'（空）';
+    const v=await askPage(nm,'爐中：'+pot+'\n投入哪一味？（至多 24 份；湊不成配方，材料盡毀）',tot()>=24?[]:ids.map(k=>({t:ITEMS[k].n+'（餘 '+(cnt(k)-(sel[k]||0))+'）',v:k})),[{t:'起爐',v:'@go'},{t:'清空重來',v:'@clr'}]);
+    if(v===null)return;
+    if(v==='@clr'){for(const k in sel)delete sel[k];continue}
+    if(v!=='@go'){sel[v]=(sel[v]||0)+1;continue}
+    if(!tot()){await say(nm,'爐中空空，鍛什麼？');continue}
+    const R=fgRecipeOf(sel);
+    if(R){
+      if(fgLv()<R.lv||R.ft>FG_CTX.ft){await say('','材料似乎配對了，隱隱是一種鍛法，卻覺'+(fgLv()<R.lv?'手藝':'鍛台')+'尚欠，不敢貿然起錘。\n（材料未動。）');return}
+      const first=!fgKnown(R.out);fgLearn(R.out);if(first)toast('悟得鍛法：「'+ITEMS[R.out].n+'」');
+      await doForge(R.out);return}
+    for(const k in sel)delItem(k,sel[k]);addItem('feitie');
+    const ups=fgGain(0,false);sfx('brewfail');hud();
+    await say('','一通亂鍛，投進爐裡的東西盡數燒成焦黑鐵疙瘩。\n得「廢鐵」×1，只長了一點點手藝。'+(ups.length?'\n手藝精進，晉至鍛造 '+ups[ups.length-1]+' 級！':''));return}
+}
+/* ---- 自宅鍛造台 ---- */
+async function homeForge(n){
+  FG_CTX.home=true;
+  for(;;){
+    const t=furnF(),L=fgLv();FG_CTX.ft=t;
+    if(t===0){
+      const f=FURN_FG[1];
+      const i=await ask(n.n,'宅中尚無鍛台。\n添一座「'+f.n+'」要 '+f.p+' 兩，自己鍛造不必付爐火錢，也能鍛出鐵匠鋪鍛不了的兵甲。',['購置「'+f.n+'」（'+f.p+' 兩）','返回']);
+      if(i!==0)return;
+      if(G.p.gold<f.p){await say(n.n,'銀兩尚欠 '+(f.p-G.p.gold)+' 兩。');return}
+      G.p.gold-=f.p;G.flags.furn_f=1;hud();sfx('quest');await say('','宅中添了一座「'+f.n+'」。\n往後可在此鍛造兵甲，亦可自行摸索鍛法。');continue}
+    const nx=t<4?FURN_FG[t+1]:null,opt=['鍛造已知配方','自由投料（摸索新鍛法）'];if(nx)opt.push('升級為「'+nx.n+'」（'+nx.p+' 兩）');opt.push('返回');
+    const i=await ask(n.n,'「'+FURN_FG[t].n+'」　鍛造 '+L+' 級〈'+FG_TITLE[L]+'〉　歷練 '+(L>=FG_MAX?'已臻極境':fgXp()+'／'+fgNeed(L))+'\n成功率加成 +'+(t*5)+'%，爐火錢全免。',opt);
+    if(i===0)await forgeBrew(n.n);else if(i===1)await forgeFree(n.n);
+    else if(i===2&&nx){
+      if(G.p.gold<nx.p){await say(n.n,'銀兩尚欠 '+(nx.p-G.p.gold)+' 兩。');continue}
+      const ok=await ask(n.n,'將「'+FURN_FG[t].n+'」換成「'+nx.n+'」，要 '+nx.p+' 兩。舊的拆去，不能退。',['就這麼辦','再想想']);
+      if(ok===0){G.p.gold-=nx.p;G.flags.furn_f=t+1;hud();sfx('quest');toast('鍛台升為「'+nx.n+'」')}}
+    else return}
+}
+/* ---- 鐵匠鋪：店灶鍛造、請教鍛法 ---- */
+async function shopForge(nm){FG_CTX.ft=0;FG_CTX.home=false;await forgeBrew(nm)}
+const fgTeachFee=R=>80*R.lv*R.lv+60;
+async function askSmith(nm){
+  for(;;){
+    const unk=FG_REC.filter(R=>!fgKnown(R.out)),can=unk.filter(R=>!R.hid&&R.lv<=fgLv());
+    const i=await ask(nm,'師傅把鐵錘往砧上一擱：「打鐵的手藝，講究個傳承。客官想問點啥？」',['請師傅傳授鍛法','聽聽行話（尋些線索）','購祕傳鍛譜殘頁','告辭']);
+    if(i===2){await buyScrolls(nm,'fg');continue}
+    if(i===0){
+      if(!can.length){await say(nm,'「你這手藝，我能教的都教了。再練練，再來。\n（有些神兵的鍛法，得自己悟。）」');continue}
+      const v=await askPage(nm,'傳授哪一種？（銀 '+G.p.gold+' 兩）',can.map(R=>({t:ITEMS[R.out].n+'　束脩 '+fgTeachFee(R)+' 兩',v:R.out})));
+      if(!v)continue;const R=FG_R[v];
+      if(G.p.gold<fgTeachFee(R)){await say(nm,'束脩尚欠 '+(fgTeachFee(R)-G.p.gold)+' 兩。');continue}
+      G.p.gold-=fgTeachFee(R);fgLearn(v);hud();sfx('quest');
+      await say(nm,'「鍛「'+ITEMS[v].n+'」要這些料：'+fgMat(R)+'。\n鍛台不夠硬的話，回家打一座。」');toast('習得鍛法：「'+ITEMS[v].n+'」')}
+    else if(i===1){
+      if(!unk.length){await say(nm,'「該說的都說了，剩下的看你自己。」');continue}
+      const R=unk[Math.floor(Math.random()*unk.length)],ks=Object.keys(R.m),a=ITEMS[ks[0]].n,c=ITEMS[ks[ks.length-1]].n;
+      await say(nm,'「我聽同行提過，'+(ks.length>1?'「'+a+'」配上「'+c+'」':'單用「'+a+'」')+'，再摻些別的，能鍛出'+(ITEMS[R.out].t==='wpn'?'趁手的兵刃':'護身的甲冑')+'。配多少、怎麼配……那得你自己去試。」')}
+    else return}
+}
+
+/* ===== 1.11.3 丹方、鍛譜殘頁 =====
+   首領身上有機會掉出「殘頁」：研讀即習得對應丹方／鍛法（含鐵匠、藥師不肯教的祕傳方）。
+   t:'recipe'；kind 'alc'＝丹方（flags.rk_<丹>）、'fg'＝鍛譜（flags.fk_<物>）。 */
+const SCROLLS=[
+  ['rs_hanyue','《寒月刀譜》','fg','hanyue','刀工要訣，一頁薄紙，字跡遒勁。'],
+  ['rs_xuantie','《玄鐵劍譜》','fg','xuantie','重劍無鋒的鍛法，殘存半頁。'],
+  ['rs_tiangong','《天工鍛譜》','fg','tiangong','鑄劍名家絕筆，記有天外隕鐵入爐之法。'],
+  ['rs_tiancan','《天蠶衣譜》','fg','tiancan','絲鐵合織的奇甲，只此一頁傳世。'],
+  ['rs_xisui','《洗髓丹方》','alc','xisui','藥王手跡，墨色泛黃，字字是藥。'],
+  ['rs_zaohua','《造化丹方》','alc','zaohua','丹經絕頁，所載之丹奪天地造化。']
+];
+SCROLLS.forEach(s=>{ITEMS[s[0]]={n:s[1],t:'recipe',kind:s[2],out:s[3],p:0,d:s[4]+'（可研讀，習得「'+ITEMS[s[3]].n+'」的'+(s[2]==='alc'?'丹方':'鍛法')+'）'}});
+function useRecipeScroll(id){
+  const it=ITEMS[id],known=it.kind==='alc'?recipeKnown(it.out)&&!!G.flags['rk_'+it.out]:fgKnown(it.out)&&!!G.flags['fk_'+it.out];
+  if(known){toast('這一頁你已研讀過了');return false}
+  delItem(id);if(it.kind==='alc')learnRecipe(it.out);else fgLearn(it.out);
+  toast('研讀「'+it.n+'」，習得'+(it.kind==='alc'?'丹方':'鍛法')+'：「'+ITEMS[it.out].n+'」');sfx('learn');hud();return true}
+/* 首領掉落（必掉，首領只打一次；已習得者仍會掉，可轉贈或不理） */
+[['b_mabang','rs_hanyue'],['b_heifeng','rs_xuantie'],['b_shakuang','rs_tiangong'],['b_fanjiang','rs_tiancan'],['b_guwang','rs_xisui'],['b_lunjian','rs_zaohua']]
+  .forEach(([f,r])=>{FOES[f].drop=(FOES[f].drop||[]).concat([[r,1]])});
+
+/* ===== 1.11.4 更多配方、殘頁入市、兵刃特效 ===== */
+/* --- 新丹方（療傷／回氣的湯藥，丹道 1～5 級）--- */
+Object.assign(ITEMS,{
+  bigu:{n:'辟穀丹',t:'med',p:45,hp:50,mp:50,d:'辟穀之丹，一粒頂一日糧，兼養氣息。'},
+  yangyuan:{n:'養元丹',t:'med',p:150,hp:100,mp:45,d:'氣血內力兼補，藥性平和。'},
+  xuejie:{n:'血竭生肌散',t:'med',p:280,hp:260,d:'外敷內服，重傷生肌。'},
+  ningxin:{n:'凝心露',t:'med',p:240,mp:130,d:'靈芝為君，服之心神澄明，內力頓復。'},
+  baiyun:{n:'白雲救心丹',t:'med',p:680,hp:600,mp:60,d:'老參雪蓮合煉，命懸一線時可挽回。'}
+});
+[{out:'bigu',lv:1,ft:0,m:{huangqi:2,fuling:1}},
+ {out:'yangyuan',lv:2,ft:1,m:{danggui:2,fuling:2,sanqi:1}},
+ {out:'ningxin',lv:3,ft:2,m:{lingzhi:1,fuling:3,yaodan:1}},
+ {out:'xuejie',lv:3,ft:2,m:{sanqi:3,lingzhi:1,danggui:2}},
+ {out:'baiyun',lv:5,ft:3,m:{ginseng:2,lingzhi:2,xuelian:1}}].forEach(r=>{RECIPES.push(r);RECIPE[r.out]=r});
+/* --- 新兵甲鍛法 --- */
+Object.assign(ITEMS,{
+  qingxiao:{n:'清嘯劍',t:'wpn',p:520,atk:15,spd:2,d:'劍出有聲如嘯，輕而快。'},
+  zhanma:{n:'斬馬刀',t:'wpn',p:1250,atk:21,d:'長刀闊刃，專破重甲。'},
+  lieyan:{n:'烈焰刀',t:'wpn',p:2400,atk:30,spd:1,d:'刀身以隕鐵摻赤銅，淬火時火光沖天。'},
+  ruanwei:{n:'軟蝟甲',t:'arm',p:900,df:8,hp:25,spd:1,d:'細鋼絲編成，柔軟貼身，刀劍難傷。'},
+  yinsi:{n:'銀絲軟甲',t:'arm',p:1800,df:12,hp:40,spd:1,d:'銀絲織甲，輕若霧縠，刀槍不入。'}
+});
+[{out:'qingxiao',lv:3,ft:1,m:{jingtie:5,silver:1}},
+ {out:'zhanma',lv:5,ft:2,m:{jingtie:7,langpi:2,fur:1}},
+ {out:'lieyan',lv:7,ft:3,m:{jingtie:8,yuntie:1,spice:2}},
+ {out:'ruanwei',lv:4,ft:2,m:{jingtie:4,fur:1,silk:2}},
+ {out:'yinsi',lv:6,ft:3,m:{silver:3,silk:3,jingtie:3}}].forEach(r=>{FG_REC.push(r);FG_R[r.out]=r});
+/* --- 兵刃特效：crit＝額外暴擊率，cd＝暴擊傷害加成，drain＝出手吸血（占傷害比例）--- */
+const WFX={qinggang:{crit:.03},hanyue:{crit:.05},qingxiao:{crit:.04},zhanma:{cd:.3},xuantie:{cd:.4},lieyan:{crit:.06,cd:.2},tiangong:{crit:.08,drain:.06}};
+const fxText=f=>[f.crit?'暴擊率 +'+Math.round(f.crit*100)+'%':'',f.cd?'暴擊傷害 +'+Math.round(f.cd*100)+'%':'',f.drain?'出手吸血 '+Math.round(f.drain*100)+'%':''].filter(Boolean).join('、');
+for(const id in WFX){Object.assign(ITEMS[id],WFX[id]);ITEMS[id].d+='【'+fxText(WFX[id])+'】'}
+const wfx=()=>ITEMS[G.p&&G.p.wpn]||{};
+/* --- 殘頁入市：城中的藥舖、鐵匠鋪賣價高昂的祕傳殘頁（要丹道／鍛造等級夠才肯賣）--- */
+const SCROLL_PRICE={rs_xisui:3500,rs_zaohua:7000,rs_tiangong:6000,rs_tiancan:7500,rs_hanyue:1800,rs_xuantie:3000};
+async function buyScrolls(nm,kind){
+  if(LOCS[G.loc].kind!=='city'){await say(nm,'「小地方沒這等貨色，進大城去看看。」');return}
+  const list=SCROLLS.filter(s=>s[2]===kind).map(s=>{const R=kind==='alc'?RECIPE[s[3]]:FG_R[s[3]],lv=kind==='alc'?alcLv():fgLv();
+    return{s,R,ok:lv>=R.lv}});
+  const v=await askPage(nm,'「祕傳殘頁，價錢不菲，手藝不到我也不賣。」（銀 '+G.p.gold+' 兩）',list.map(x=>({t:ITEMS[x.s[0]].n+'　'+SCROLL_PRICE[x.s[0]]+' 兩'+(x.ok?'':'（手藝未到'+x.R.lv+'級）'),v:x})));
+  if(!v)return;
+  if(!v.ok){await say(nm,'「你這手藝還配不上它，再歷練歷練。」');return}
+  const pr=SCROLL_PRICE[v.s[0]];if(G.p.gold<pr){await say(nm,'銀兩尚欠 '+(pr-G.p.gold)+' 兩。');return}
+  G.p.gold-=pr;addItem(v.s[0]);hud();sfx('coin');toast('購得「'+ITEMS[v.s[0]].n+'」，可於行囊研讀')}
+
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
   resize();refreshTitle();
@@ -4720,5 +5146,6 @@ async function titleStart(btn,tut){
   requestAnimationFrame(loop);worldReady();
 })();
 </script>
+
 
 </body></html>
