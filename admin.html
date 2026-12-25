@@ -327,13 +327,15 @@ function edSetSpecial(t,id,el){
   else if(t==='fl'){const R={furn_a:[0,4],furn_f:[0,4],alc_lv:[1,NM.alcmax],fg_lv:[1,NM.fgmax]}[id];if(!R)return;if(el.value===''||!Number.isFinite(v)||v<=R[0]&&R[0]===0)delete F[id];else F[id]=Math.min(R[1],Math.max(R[0],v))}
   else if(t==='fs'){if(id==='house'){if(el.value&&NM.locs[el.value])F.house=el.value;else delete F.house}}
   else if(t==='fc'){if(el.checked)F[id]=1;else delete F[id]}
+  else if(t==='sh'){const S=edObj(F,'stash');if(el.value===''||!(v>0))delete S[id];else S[id]=Math.min(v,999999)}
+  else if(t==='shadd'){if(el.value&&NM.items[el.value]){const S=edObj(F,'stash');S[el.value]=Math.min(999999,(S[el.value]|0)+1)}el.value=''}
   else if(t==='rk'||t==='fk'){if(el.checked)F[t+'_'+id]=1;else delete F[t+'_'+id]}
 }
 function edSet(el){
   const k=el.dataset.k,d=ED.d,p=d.p;let m;
   const num=(mn,mx)=>{if(el.value==='')return null;const v=Math.floor(+el.value);return Number.isFinite(v)?clamp(v,mn,mx):null};
   if(k==='tp'){const l=NM.locs[el.value];if(l){p.x=l[1];p.y=l[2]+40;say('已設定位置：'+l[0]+'（存到雲端、回遊戲換成雲端存檔後生效）')}el.value='';return}
-  if((m=/^(skill|inv|q|adv|poi|hint|seal|comp|fl|fs|fc|rk|fk):(.+)$/.exec(k))){edSetSpecial(m[1],m[2],el);return}
+  if((m=/^(skill|inv|q|adv|poi|hint|seal|comp|fl|fs|fc|rk|fk|sh|shadd):(.+)$/.exec(k))){edSetSpecial(m[1],m[2],el);if(m[1]==='shadd')paintEd();return}
   if(k==='p.name'){p.name=el.value.slice(0,6);return}
   if(k==='p.sex'){p.sex=el.value==='f'?'f':'m';return}
   if(k==='p.sect'){p.sect=el.value||null;return}
@@ -419,7 +421,8 @@ function tabHome(){
   h+='<h3>已習得的丹方</h3><p class="hint">基礎（1 級）丹方人人會，不必勾選。</p><div class="g w">'+NM.recipes.filter(r=>r[2]>1).map(r=>edCk('rk:'+r[0],r[1]+'（丹道 '+r[2]+'）',!!F['rk_'+r[0]])).join('')+'</div>';
   h+='<h3>已習得的鍛法</h3><div class="g w">'+NM.fgrecs.filter(r=>r[2]>1).map(r=>edCk('fk:'+r[0],r[1]+'（鍛造 '+r[2]+'）',!!F['fk_'+r[0]])).join('')+'</div>';
   const st=F.stash&&typeof F.stash==='object'?Object.entries(F.stash):[];
-  h+='<h3>儲物箱</h3><p class="hint">'+(st.length?st.map(e=>esc((NM.items[e[0]]||[e[0]])[0])+'×'+e[1]).join('、'):'（空）')+'　要增減請到「進階」頁改 flags.stash。</p>';
+  h+='<h3>儲物箱</h3><p class="hint">數量改成 0 或清空＝移除。'+(st.length?'':'（目前是空的）')+'</p><div class="g">'+st.map(e=>edIn('sh:'+e[0],(NM.items[e[0]]||[e[0]])[0],e[1],0,999999)).join('')+
+    edSel('shadd:x','放入一件（選了就加 1 件）',[['','（選擇物品）']].concat(Object.entries(NM.items).filter(e=>!['seal'].includes(e[1][1])).map(e=>[e[0],e[1][0]])),'')+'</div>';
   return h;
 }
 function tabRaw(){
