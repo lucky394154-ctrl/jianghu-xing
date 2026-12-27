@@ -1447,7 +1447,7 @@ function buildScene(id){
   const free=(x,y)=>{if(x<1||y<1||x>=w-1||y>=h-1)return false;for(let dy=0;dy<1;dy++)if(S.solid[(y+dy)*w+x]||S.road[(y+dy)*w+x])return false;for(const k of S.keep)if(Math.hypot(k[0]-x-.5,k[1]-y-.5)<k[2])return false;return true};
   const nT=kind==='sect'?46:kind==='city'?20:34;
   for(let i=0,n=0;i<400&&n<nT;i++){const x=Math.floor(rng()*w),y=Math.floor(rng()*h);if(!free(x,y))continue;if(kind==='sect'&&x>6&&x<24&&y>7&&y<36)continue;
-    const kd=th.tr[Math.floor(rng()*th.tr.length)];spr(treeSpr(kd,Math.floor(rng()*5)),(x+.5)*ST,(y+1)*ST,.7+rng()*.5);setS(x,y,1,1);n++}
+    const kd=th.tr[Math.floor(rng()*th.tr.length)];spr(treeSpr(kd,Math.floor(rng()*5)),(x+.5)*ST,(y+1)*ST,.7+rng()*.5);(S.trees=S.trees||[]).push([x,y,S.spr[S.spr.length-1]]);setS(x,y,1,1);n++}
   if(th.deco==='peony'&&kind==='city')for(let i=0;i<46;i++){const x=(12+rng()*12)*ST,y=(9+rng()*5)*ST;c.fillStyle=rgba(rng()<.5?'#d97a8a':'#e8a0a8',.8);c.beginPath();c.arc(x,y,3+rng()*2,0,6.3);c.fill();c.fillStyle=rgba('#6a8a4a',.7);c.beginPath();c.arc(x+3,y+2,2,0,6.3);c.fill()}
   if(th.deco==='pagoda'&&kind==='city'&&S.sub!=='lake'){spr(mkSpr(100,150,50,140,g=>pagoda(g,50,140,130,5)),18*ST,11.2*ST);setS(17.5,10,1,1.4)}
   if(th.deco==='bell'||th.deco==='tower'){const tb=th.deco==='bell';spr(mkSpr(140,150,70,142,g=>house(g,8,8,124,134,{style:'tile',wall:tb?'#a8855a':'#8d8574',roof:tb?'#2f2b26':'#3c3834',sign:tb?'鐘樓':(L.tw||'鼓樓')},rng)),18*ST,12.2*ST);setS(16.6,9,2.8,3)}
@@ -1563,7 +1563,7 @@ async function goHome(silent){
 const getScene=id=>SC[id]||(SC[id]=isTut(id)?tutScene(id):buildScene(id));
 async function enterLoc(id){
   G.busy=true;sfx('door');await fadeTo(1);
-  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)||npcHid(n);estSet(n)});
+  G.ret={x:G.p.x,y:G.p.y};G.loc=id;S=getScene(id);homeSync(S);G.mode='scene';WANDER.length=0;S.npcs.forEach(n=>{n.away=wxNpcAway(n)||npcHid(n);estSet(n)});
   G.p.x=S.spawn.x;G.p.y=S.spawn.y;G.p.fx=0;G.p.fy=-1;G.vis[id]=1;
   await fadeTo(0);const L=LOCS[id];banner(L.n,REG[L.r].n+'．'+L.note);if(typeof onVisit==='function')onVisit(id);G.busy=false;hud();if(typeof autosave==='function')autosave();
 }
@@ -1631,6 +1631,7 @@ function update(dt){
     updateWander(dt);if(typeof advTick==='function')advTick(dt);
   }else if(G.mode==='scene'){
     if(S.tut){tutTick(dt);return}
+    if(S.home){homeTick();return}
     $('h-where').textContent=LOCS[G.loc].n;
     if(p.y>(S.h-1)*ST+2&&p.x>S.exitX[0]&&p.x<S.exitX[1])leaveLoc();
   }
@@ -1778,6 +1779,7 @@ async function teachMenu(n,S0){
 }
 /* ---- 場景互動：門、木箱、題字 ---- */
 async function useInter(it){
+  if(it.type==='fn')return it.fn();
   if(it.type==='chest'){const L=LOCS[G.loc],g=Math.round(25+REG[L.r].lv*14+ri(0,30));G.flags[it.flag]=1;toast('開啟木箱');gain(0,g);
     if(Math.random()<.5){const x=pick(['jinchuang','huanling','huichun','jiedu']);addItem(x);toast('得「'+ITEMS[x].n+'」')}return}
   if(it.type==='sign'){await say('',it.msg);return}
@@ -2144,7 +2146,7 @@ async function battle(foeId,lv,opt){
   /* --- 動作 --- */
   const lunge=async who=>{if(who==='p')sfx('slash');const a=BT.A[who],D=(who==='p'?1:-1)*BT.w*.2;await anim(170,u=>{a.ox=D*Math.sin(u*1.5708)})};
   const back=async who=>{const a=BT.A[who],D=a.ox;await anim(200,u=>{a.ox=D*(1-u)})};
-  const hitFoe=m=>{const W=typeof wfx==='function'?wfx():{};const crit=Math.random()<.1+(W.crit||0);return{crit,d:Math.max(1,Math.round(s.atk*m*rf()*(crit?1.6+(W.cd||0):1)-F.df*.55))}};
+  const hitFoe=m=>{const W=typeof wfx==='function'?wfx():{};const crit=Math.random()<.1+(W.crit||0);return{crit,d:Math.max(1,Math.round(s.atk*m*rf()*(crit?1.6+(W.cd||0):1)-F.df*.55)+Math.round(s.atk*(W.psn||0)))}};
   function foeHit(r,col,big){
     E.hp=Math.max(0,E.hp-r.d);{const W=typeof wfx==='function'?wfx():{};if(W.drain&&p.hp>0){const h=Math.max(1,Math.round(r.d*W.drain));p.hp=Math.min(s.mhp,p.hp+h)}}sfx(r.crit?'crit':'hit');BT.A.e.hit=performance.now();BT.shake=r.crit?10:5;const x=BT.ep.x,y=BT.ep.y-24*BT.sc;
     addFx({k:'slash',x,y,dir:1,col,big:r.crit||big,dur:380});addFx({k:'burst',x,y,col:'#b0322b',s:Math.random()*6,dur:380});
@@ -2852,8 +2854,20 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.11.5';
+const GAME_VER='1.12.3';
 const CHANGELOG=[
+ {v:'1.12.3',d:'2026/12/27',t:'自創丹器',a:[
+  ['新','自宅丹爐、鍛造台的「自由投料」可煉出自己命名的新丹、新兵甲，效果由材料與手藝決定。'],
+  ['新','新增「自創配方簿」，煉成過的自創配方可一鍵投料。']]},
+ {v:'1.12.2',d:'2026/12/27',t:'親手鍛造',a:[
+  ['新','自宅鍛造台可「親手鍛造」：看鐵色落錘、擇液淬火、打拍子磨鋒，成色好可得上品、極品。'],
+  ['新','淬火可用烈酒、藥汁、毒汁，帶來不同效果；成品還能鐫刻銘文。']]},
+ {v:'1.12.1',d:'2026/12/26',t:'掌火煉丹',a:[
+  ['新','自宅丹爐煉丹可「親自掌火」：看火色與爐中氣泡，守住火候，再於丹氣最盛時收丹。'],
+  ['新','火候與收丹得宜，可煉出上品、極品的藥；另可入茶、酒、參三種藥引。']]},
+ {v:'1.12',d:'2026/12/26',t:'自宅',a:[
+  ['新','置宅之後，城鎮裡真的多出一棟你的宅院，門前掛著紅燈籠，可以走進去。'],
+  ['新','屋裡有床、儲物箱、丹爐、鍛造台，走近按「問」使用；從門口走出即回城鎮。']]},
  {v:'1.11.5',d:'2026/12/25',t:'指南補遺',a:[
   ['改','江湖指南補上置宅、丹爐、鍛造台、配方與坐騎的說明。']]},
  {v:'1.11.4',d:'2026/12/25',t:'百工',a:[
@@ -4040,10 +4054,13 @@ function guideBody(){
     '遊戲依你裝置的實際時間分晨、午、昏、夜，畫面右上角顯示時辰與天氣。入夜後四周昏暗，野外遊蕩的敵人更多也更強，閒人歇息，23 點到 5 點多數店家打烊（酒食、客棧照常）。',
     '天氣有晴、陰、雨、雪、霧，依地區與季節而變。有些隱祕之地要等夜深，或雨霧之時才現身——若走到跟前只聽見一句異樣的提示，換個時辰再來。'])+
   sec('置宅與工藝',[
-    '各城鎮都有「地產牙人」，花 12000 兩可置宅，一個存檔只能有一處。置宅後，那裡的牙人換成「自宅管家」：可歇息（傷勢內力盡復，並記為歸處）、使用儲物箱、添置丹爐與鍛造台。',
+    '各城鎮都有「地產牙人」，花 12000 兩可置宅，一個存檔只能有一處。置宅後，該城鎮會多出一棟掛紅燈籠的自宅，走到門前按「問」即可入內。屋裡有床（歇息，傷勢內力盡復並記為歸處）、儲物箱、丹爐位與鍛台位，走近按「問」使用，從下方門口走出即回城鎮。',
     '丹爐、鍛造台各分四等（土爐／銅爐／玄鐵爐／九轉玉爐、石砧／銅砧／玄鐵砧／天工鍛台），價錢由 1500 兩到 12000 兩。爐越好，成功率越高；在自宅煉製不收爐火錢。藥舖、鐵匠鋪的爐灶最差，只能做粗淺之物。',
     '「丹道等級」與「鍛造等級」和人物等級分開，靠多煉多鍛來升；等級與爐都夠，才做得出高級的丹藥與兵甲。',
     '配方須先習得：基礎的人人會；其餘可向藥師、鐵匠請教（要付束脩），可在自宅「自由投料」摸索——湊對了就悟得，湊不成則材料盡毀、只得藥渣或廢鐵；有些首領身上還藏著殘頁，大城的藥舖、鐵匠鋪也偶有高價出讓。',
+    '在自宅丹爐煉丹，可選「親自掌火」：按住加柴／掩火，讓火色停在金色標記帶（電腦：↑或空白鍵加柴、↓或 Shift 掩火）。爐面氣泡咕嚕均勻代表火候穩；噼啪急促是太旺，稀疏無力是太冷。三候過後可入一味藥引，最後在丹氣聚到最亮時按「收丹」。火候與收丹都好，藥類會變成上品、極品；成績太差則丹廢。中途撒手視同丹廢，入爐前罷手則無損。',
+    '在自宅鍛造台選「親手鍛造」：先看鐵色。按住入爐把鐵燒到橙黃（旁邊有「宜錘」標記）再下錘；錘聲也會提示——悶沉是太熱，清亮是正好，尖脆是太冷。錘畢可擇液淬火：清水穩當；烈酒添暴擊（防具添身法），但手不穩易裂；藥汁添吸血（防具添氣血）；蛇膽毒汁添毒傷，但質地易脆。隨後打拍子磨鋒，最後可鐫六字以內的銘文，字義相合（如「鋒」「守」「疾」「雷」）會有一點小加成，加成多寡受鍛造等級所限。成色好的兵甲是上品、極品；中途撒手則這一爐作廢。',
+    '自由投料不只是試配方：投入的若全是藥材（可摻酒），湊不成既有丹方也能煉成一味自己命名的新丹；鍛造若全是鍛材、且含精鐵或隕鐵，也能鍛成自己命名的新兵刃或甲冑。效果由材料決定，上限則取決於你的丹道／鍛造等級與爐台——材料再好，手藝不到也發揮不出。同一味材料放得越多，每多一份就越不值錢。混進不相干的雜物，一律成藥渣或廢鐵。成功的配方會記進「自創配方簿」，下回可一鍵投料。',
     '鍛出的兵刃各有特效（暴擊、吸血等），看物品說明。'])+
   sec('雲端存檔',[
     '標題畫面按「Google 雲端存檔」，用 Google 登入後，存檔會自動同步到雲端。換瀏覽器、換手機，登入同一個帳號就能接著玩。',
@@ -4478,7 +4495,7 @@ function wxPos(){
   return[x2lon(p.x),y2lat(p.y)];
 }
 /* 入門教學村不受晝夜天氣影響 */
-const wxOff=()=>!G.p||G.mode==='title'||(typeof isTut==='function'&&G.loc&&isTut(G.loc));
+const wxOff=()=>!G.p||G.mode==='title'||(typeof isTut==='function'&&G.loc&&isTut(G.loc))||!!(S&&S.home);
 function wxState(){
   if(wxOff())return{h:12,k:'clear',dark:0,warm:0,night:false,shi:'午時',name:'晴',off:true};
   const lp=wxPos(),t=wxNow(),h=wxHour(t),k=wxKind(t,lp[0],lp[1]),L=wxLight(h);
@@ -4643,7 +4660,7 @@ for(const id in LOCS){const L=LOCS[id];if(L.kind!=='city'&&L.kind!=='village')co
     lines:['置產安居，方是長久之計。']};
   NPCS.push(n);NPCN[n.id]=n}
 /* 場景進入時依是否置宅改名 */
-function estSet(n){if(!isEstate(n))return;n.n=(hasHouse()&&houseLoc()===n.loc)?'自宅管家':'地產牙人'}
+function estSet(n){if(!isEstate(n))return;n.n=(hasHouse()&&houseLoc()===n.loc&&!(S&&S.hx))?'自宅管家':'地產牙人'}
 async function estateTalk(n){
   const here=houseLoc()===G.loc;
   if(!hasHouse()){
@@ -4651,10 +4668,11 @@ async function estateTalk(n){
     const i=await ask(n.n,'置宅於'+LOCS[G.loc].n+'？（'+HOUSE.price+' 兩）',['置宅','容我三思']);
     if(i!==0)return;
     if(G.p.gold<HOUSE.price){await say(n.n,'少俠囊中尚欠 '+(HOUSE.price-G.p.gold)+' 兩，待攢夠了再來。');return}
-    G.p.gold-=HOUSE.price;G.flags.house=G.loc;hud();sfx('quest');estSet(n);
-    await say('','你在'+LOCS[G.loc].n+'置下一處宅院。\n往後尋「自宅管家」，便可入內歇息、存放物品。');
+    G.p.gold-=HOUSE.price;G.flags.house=G.loc;homeSync(S);hud();sfx('quest');estSet(n);
+    await say('',S&&S.hx?'你在'+LOCS[G.loc].n+'置下一處宅院。\n屋舍就立在不遠處，門前掛著兩盞紅燈籠。走進去，便是你的家。':'你在'+LOCS[G.loc].n+'置下一處宅院。\n往後尋「自宅管家」，便可入內歇息、存放物品。');
     if(typeof autosave==='function')autosave(true);return}
   if(!here){await say(n.n,'少俠的宅院在「'+LOCS[houseLoc()].n+'」，此地便不必再置了。');return}
+  if(S&&S.hx){await say(n.n,'少俠的宅院就在那頭，門前掛著紅燈籠的便是。\n歇息、存物、煉丹、鍛造，進了門自有安排。');return}
   for(;;){
     const i=await ask(n.n,'少主回來了。宅中一切妥當，有何吩咐？',['歇息（傷勢內力盡復，記為歸處）','儲物箱','丹爐','鍛造台','告辭']);
     if(i===0){await fadeTo(1);const s=stat();G.p.hp=s.mhp;G.p.mp=s.mmp;G.home=G.loc;await fadeTo(0);hud();toast('一夜好眠，傷勢內力盡復');sfx('inn');if(typeof autosave==='function')autosave(true)}
@@ -4702,6 +4720,7 @@ function saveGame(show){
 const autosave=show=>saveGame(show);
 function readSave(){try{const d=JSON.parse(localStorage.getItem(SAVEKEY)||'null');return d&&d.v===1&&d.p?d:null}catch(e){return null}}
 function applySave(d){
+  custLoad(d.flags);
   const had=!!(d.p.al&&typeof d.p.al==='object'),p=Object.assign(newPlayer(d.p.name||'無名',d.p.sex||'m'),d.p);
   if(!had)delete p.al;fixAttr(p,had);
   if(!Array.isArray(p.skills))p.skills=['quanjiao'];if(!p.inv||typeof p.inv!=='object')p.inv={};if(!Array.isArray(p.seals))p.seals=[];
@@ -4852,7 +4871,7 @@ function alcMsg(r,out){
   if(r.r==='unk')return '你還不會這個丹方。';
   return '煉製未成。';
 }
-async function doBrew(n,out){
+async function doBrewOld(n,out){
   ALC_CTX.ft=furnA();ALC_CTX.home=true;
   const r=alchTry(out);
   if(r.r==='ok')sfx('brew');else if(r.r==='fail')sfx('brewfail');
@@ -4993,7 +5012,7 @@ function fgMsg(r,out){
   if(r.r==='mat')return '材料不足，尚缺：'+r.lack.map(k=>ITEMS[k].n).join('、')+'。';
   if(r.r==='unk')return '你還不會這個鍛法。';
   return '鍛造未成。'}
-async function doForge(out){
+async function doForgeOld(out){
   const r=fgTry(out);
   if(r.r==='ok')sfx('quest');else if(r.r==='fail')sfx('brewfail');
   let m=fgMsg(r,out);
@@ -5137,6 +5156,958 @@ async function buyScrolls(nm,kind){
   const pr=SCROLL_PRICE[v.s[0]];if(G.p.gold<pr){await say(nm,'銀兩尚欠 '+(pr-G.p.gold)+' 兩。');return}
   G.p.gold-=pr;addItem(v.s[0]);hud();sfx('coin');toast('購得「'+ITEMS[v.s[0]].n+'」，可於行囊研讀')}
 
+/* ===== 1.12 自宅（一）：城鎮裡看得見的宅院外觀 =====
+   置宅後，該地城鎮場景多出一棟「自宅」，走到門前按「問」即可入內（室內見 p25b）。
+   做法：場景已建好後再「加掛」——找一塊空地，加房子、門、燈籠；不動場景底圖，所以可隨時加、也可隨時拆
+   （場景有快取，換存檔時由 homeSync 依旗標加掛或拆除）。存檔：沿用 flags.house，不新增存檔欄位。 */
+const HOMEX={sizes:[[5,4],[4,4],[4,3]]}; /* 由大到小試：城鎮空地有限，找不到大的就用小一點的 */
+/* 找空地：身體範圍無牆、樹、路；門前兩格可走；不壓 NPC／互動點；加上去之後原本到得了的人與物仍到得了 */
+function homeSpot(S0,sz,roadOK){
+  const[bw,bh]=sz,w=S0.w,h=S0.h,sp=S0.spawn;
+  const R0=reachMap(S0,sp.x,sp.y);if(!R0)return null;
+  const est=S0.npcs.find(n=>n.estate),px=est?est.x/ST:w/2,py=est?est.y/ST:h/2;
+  const pts=[];S0.npcs.forEach(n=>pts.push([n.x,n.y]));S0.inter.forEach(i=>pts.push([i.x,i.y]));
+  const keepAt=pts.filter(q=>R0.near(q[0],q[1],30));
+  const cand=[],tr=new Map((S0.trees||[]).map(t=>[t[1]*w+t[0],t]));
+  const solidOK=i=>!S0.solid[i]||tr.has(i);
+  for(let by=2;by<=h-bh-3;by++)for(let bx=1;bx<=w-bw-1;bx++){
+    let ok=true;
+    for(let y=by;y<by+bh&&ok;y++)for(let x=bx;x<bx+bw;x++){const i=y*w+x;if(!solidOK(i)||(S0.road[i]&&!roadOK)){ok=false;break}}
+    if(!ok)continue;
+    const mx=Math.floor(bw/2);
+    for(let y=by+bh;y<=by+bh+1&&ok;y++)for(let x=bx+mx-1;x<=bx+mx;x++){if(y>=h||!solidOK(y*w+x)){ok=false;break}}
+    if(!ok)continue;
+    const x0=(bx-.8)*ST,x1=(bx+bw+.8)*ST,y0=(by-.5)*ST,y1=(by+bh+1.4)*ST;
+    if(pts.some(q=>q[0]>x0&&q[0]<x1&&q[1]>y0&&q[1]<y1))continue;
+    let rd=0;for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)if(S0.road[y*w+x])rd++;
+    cand.push([Math.hypot(bx+bw/2-px,by+bh/2-py)+rd*3,bx,by]);
+  }
+  cand.sort((a,b)=>a[0]-b[0]);
+  for(const[,bx,by]of cand.slice(0,120)){
+    const mx=Math.floor(bw/2),clr=[];
+    for(let y=by;y<by+bh+2;y++)for(let x=bx;x<bx+bw;x++){const i=y*w+x;if(S0.solid[i]&&tr.has(i)&&(y<by+bh||(x>=bx+mx-1&&x<=bx+mx)))clr.push(i)}
+    clr.forEach(i=>S0.solid[i]=0);
+    for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)S0.solid[y*w+x]=1;
+    const R1=reachMap(S0,sp.x,sp.y);
+    for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)S0.solid[y*w+x]=0;
+    clr.forEach(i=>S0.solid[i]=1);
+    if(!R1)continue;
+    const dx=(bx+bw/2)*ST,dy=(by+bh)*ST+18;
+    if(!R1.near(dx,dy,22))continue;
+    if(keepAt.some(q=>!R1.near(q[0],q[1],30)))continue;
+    return{bx,by,bw,bh};
+  }
+  return null;
+}
+function homeLantern(){return mkSpr(20,34,10,32,g=>{g.strokeStyle='#1d1a16';g.lineWidth=1.2;g.beginPath();g.moveTo(10,0);g.lineTo(10,6);g.stroke();g.fillStyle='#b0322b';g.beginPath();g.ellipse(10,17,8,11,0,0,6.3);g.fill();g.stroke();g.fillStyle='#d9a62b';g.fillRect(6,5,8,3);g.fillRect(6,26,8,3);g.strokeStyle='rgba(29,26,22,.45)';g.beginPath();g.moveTo(10,7);g.lineTo(10,27);g.stroke()})}
+function homeAdd(S0){
+  let sp=null;for(const ro of[false,true]){for(const sz of HOMEX.sizes){sp=homeSpot(S0,sz,ro);if(sp)break}if(sp)break} /* 先找不壓路的空地；實在沒有（湖城）才容許壓到路邊 */
+  if(!sp)return false;
+  const{bx,by,bw,bh}=sp,w=S0.w,th=S0.th,rng=RNG(S0.id.length*131+7);
+  const o={style:th.bst==='yurt'?'tile':th.bst,wall:th.wall,roof:th.roof,sign:'自宅'};
+  const sprs=[];const add=(img,x,y,s)=>{const e={x,y,img:img.img,ox:img.ox,oy:img.oy,s:s||1};S0.spr.push(e);sprs.push(e)};
+  if(th.bst==='yurt'){const rr=Math.min(bw,bh)*14;add(mkSpr(rr*2+20,rr*2+20,rr+10,rr*2+8,g=>yurt(g,rr+10,rr*2+8,rr,rng)),(bx+bw/2)*ST,(by+bh)*ST)}
+  else add(mkSpr(bw*ST+16,bh*ST+16,bw*ST/2+8,bh*ST+8,g=>house(g,8,8,bw*ST,bh*ST,o,rng)),(bx+bw/2)*ST,(by+bh)*ST);
+  const ln=homeLantern(),cx0=(bx+bw/2)*ST;
+  add(ln,cx0-ST*1.15,(by+bh)*ST+2);add(ln,cx0+ST*1.15,(by+bh)*ST+2);
+  const mx=Math.floor(bw/2),gone=[];
+  for(const t of(S0.trees||[]).slice()){const[tx,ty,e]=t,inBody=tx>=bx&&tx<bx+bw&&ty>=by&&ty<by+bh,inFront=ty>=by+bh&&ty<=by+bh+1&&tx>=bx+mx-1&&tx<=bx+mx;
+    if(inBody||inFront){S0.spr=S0.spr.filter(q=>q!==e);S0.solid[ty*w+tx]=0;S0.trees=S0.trees.filter(q=>q!==t);gone.push(t)}}
+  for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)S0.solid[y*w+x]=1;
+  const door={x:cx0,y:(by+bh)*ST+10,r:46,label:'入「自宅」',type:'fn',fn:()=>homeEnter()};S0.inter.push(door);
+  S0.hx={bx,by,bw,bh,sprs,door,gone};return true;
+}
+function homeDel(S0){
+  const H=S0.hx;if(!H)return;
+  S0.spr=S0.spr.filter(e=>!H.sprs.includes(e));S0.inter=S0.inter.filter(i=>i!==H.door);
+  for(let y=H.by;y<H.by+H.bh;y++)for(let x=H.bx;x<H.bx+H.bw;x++)S0.solid[y*S0.w+x]=0;
+  for(const t of H.gone||[]){S0.spr.push(t[2]);S0.solid[t[1]*S0.w+t[0]]=1;(S0.trees=S0.trees||[]).push(t)}
+  S0.hx=null;
+}
+/* 進場景、買房、換存檔時呼叫：依旗標讓場景與存檔一致 */
+function homeSync(S0){
+  if(!S0||S0.tut||S0.home||!S0.L||!S0.L.kind||(S0.L.kind!=='city'&&S0.L.kind!=='village'))return;
+  const want=hasHouse()&&houseLoc()===S0.id;
+  if(want&&!S0.hx)homeAdd(S0);else if(!want&&S0.hx)homeDel(S0);
+}
+
+/* ===== 1.12 自宅（二）：室內地圖 =====
+   走進自宅門，進入一張獨立的室內場景（S.home=1）：床、丹爐、儲物箱、鍛造台、書架、茶几、管家。
+   物件走近按「問」互動；從下方門口走出（或在門口按「問」）回到城鎮。
+   室內不存檔：進出時 G.loc 仍是所在城鎮，存檔位置沿用既有規則（落在城鎮地標），所以不新增任何存檔欄位。 */
+const HI={w:20,h:14,ink:'#1d1a16'};
+const HFC=['#9a9484','#8a7a5a','#b0703a','#4a4a52','#6fae92']; /* 爐砧色：0 空位、1 土／石、2 銅、3 玄鐵、4 玉／天工 */
+let HT=null; /* 進門前的城鎮場景與位置 */
+function hsShadow(g,x,y,rx){g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(x,y,rx,6,0,0,6.3);g.fill()}
+function hsBed(){return mkSpr(104,90,52,88,g=>{hsShadow(g,52,84,48);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle='#7a5a32';g.fillRect(6,16,92,20);g.strokeRect(6,16,92,20);
+  g.fillStyle='#9a7a46';g.fillRect(6,34,92,46);g.strokeRect(6,34,92,46);
+  g.fillStyle='#4a6a8a';g.fillRect(12,46,80,30);g.strokeRect(12,46,80,30);
+  g.fillStyle='#e8dfc8';g.fillRect(14,38,32,13);g.strokeRect(14,38,32,13);
+  g.strokeStyle='rgba(29,26,22,.4)';g.beginPath();g.moveTo(52,47);g.lineTo(52,76);g.stroke()})}
+function hsFurn(t){return mkSpr(90,110,45,108,g=>{hsShadow(g,45,104,40);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  if(t<=0){g.fillStyle='#a8a290';g.fillRect(12,76,66,26);g.strokeRect(12,76,66,26);g.fillStyle='#8a8578';g.fillRect(18,68,54,10);g.strokeRect(18,68,54,10);return}
+  const col=HFC[t];
+  g.fillStyle='rgba(120,110,100,.45)';g.lineWidth=2;g.strokeStyle='rgba(120,110,100,.5)';for(let k=0;k<3;k++){g.beginPath();g.moveTo(45+k*4,30-k*6);g.quadraticCurveTo(40+k*8,20-k*6,46+k*3,10-k*6);g.stroke()}
+  g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle=col;g.beginPath();g.moveTo(12,102);g.lineTo(20,54);g.lineTo(70,54);g.lineTo(78,102);g.closePath();g.fill();g.stroke();
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(26,58,10,40);
+  g.fillStyle=col;g.beginPath();g.ellipse(45,52,27,9,0,0,6.3);g.fill();g.stroke();g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(45,52,19,5,0,0,6.3);g.fill();
+  g.fillStyle='#d9a62b';g.beginPath();g.arc(45,40,5,0,6.3);g.fill();g.stroke();
+  g.fillStyle='#2a1c14';g.fillRect(34,80,22,18);g.strokeRect(34,80,22,18);
+  g.fillStyle='#e8913a';g.beginPath();g.ellipse(45,92,8,5,0,0,6.3);g.fill();g.fillStyle='#f4d27a';g.beginPath();g.ellipse(45,93,4,3,0,0,6.3);g.fill()})}
+function hsAnvil(t){return mkSpr(100,84,50,82,g=>{hsShadow(g,50,78,44);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle='#7a5a32';g.fillRect(32,52,36,28);g.strokeRect(32,52,36,28);g.strokeStyle='rgba(29,26,22,.35)';g.beginPath();g.moveTo(34,62);g.lineTo(66,62);g.moveTo(34,72);g.lineTo(66,72);g.stroke();g.strokeStyle=HI.ink;
+  if(t<=0){g.fillStyle='#9a9484';g.fillRect(24,40,52,14);g.strokeRect(24,40,52,14)}
+  else{g.fillStyle=HFC[t];g.beginPath();g.moveTo(12,42);g.lineTo(34,38);g.lineTo(88,38);g.lineTo(88,48);g.lineTo(68,50);g.lineTo(64,54);g.lineTo(36,54);g.lineTo(32,48);g.closePath();g.fill();g.stroke();g.fillStyle='rgba(255,255,255,.25)';g.fillRect(38,40,44,4);
+    if(t>=3){g.fillStyle='rgba(232,145,58,.7)';g.fillRect(56,36,18,3)}}
+  g.strokeStyle='#5a3a22';g.lineWidth=3;g.beginPath();g.moveTo(80,76);g.lineTo(92,62);g.stroke();g.fillStyle='#4a4a52';g.strokeStyle=HI.ink;g.lineWidth=1.2;g.fillRect(86,56,12,8);g.strokeRect(86,56,12,8)})}
+function hsChest(){return mkSpr(84,66,42,64,g=>{hsShadow(g,42,60,38);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle='#7a4a2a';g.fillRect(6,24,72,34);g.strokeRect(6,24,72,34);
+  g.fillStyle='#5a3a22';g.beginPath();g.moveTo(6,24);g.quadraticCurveTo(42,2,78,24);g.fill();g.stroke();
+  g.fillStyle='#4a4a52';g.fillRect(18,22,6,36);g.fillRect(60,22,6,36);g.strokeRect(18,22,6,36);g.strokeRect(60,22,6,36);
+  g.fillStyle='#d9a62b';g.fillRect(38,30,8,10);g.strokeRect(38,30,8,10)})}
+function hsTable(){return mkSpr(96,70,48,68,g=>{hsShadow(g,48,64,44);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle='#7a5a32';for(const x of[12,76]){g.fillRect(x,34,8,30);g.strokeRect(x,34,8,30)}
+  g.fillStyle='#9a7a46';g.fillRect(6,26,84,12);g.strokeRect(6,26,84,12);
+  g.fillStyle='#e8dfc8';g.beginPath();g.ellipse(34,24,9,4,0,0,6.3);g.fill();g.stroke();g.fillStyle='#6a8a6a';g.fillRect(28,12,12,12);g.strokeRect(28,12,12,12);g.fillRect(40,16,8,3);
+  g.fillStyle='#e8dfc8';g.fillRect(60,18,8,8);g.strokeRect(60,18,8,8);g.fillRect(72,18,8,8);g.strokeRect(72,18,8,8)})}
+function hsShelf(){return mkSpr(76,108,38,106,g=>{hsShadow(g,38,102,34);g.lineWidth=1.5;g.strokeStyle=HI.ink;
+  g.fillStyle='#7a5a32';g.fillRect(6,6,64,96);g.strokeRect(6,6,64,96);
+  const cs=['#8a3a2a','#3a5a7a','#5a6a3a','#8a7a3a','#6a4a6a','#3a6a6a'];
+  for(let r=0;r<4;r++){const y=12+r*23;g.fillStyle='#c9a874';g.fillRect(10,y,56,18);g.strokeRect(10,y,56,18);
+    for(let k=0;k<9;k++){g.fillStyle=cs[(k+r*2)%cs.length];const hh=12+((k*5+r*3)%6);g.fillRect(12+k*6,y+18-hh,5,hh);g.strokeRect(12+k*6,y+18-hh,5,hh)}}})}
+function hsPlant(){return mkSpr(44,66,22,64,g=>{hsShadow(g,22,60,16);g.lineWidth=1.4;g.strokeStyle=HI.ink;
+  g.fillStyle='#8a5a3a';g.beginPath();g.moveTo(8,40);g.lineTo(36,40);g.lineTo(32,62);g.lineTo(12,62);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#5f7a44';for(const[x,y,r]of[[22,22,13],[12,30,9],[32,30,9],[22,12,8]]){g.beginPath();g.ellipse(x,y,r*.7,r,0,0,6.3);g.fill();g.stroke()}})}
+/* ---- 場景底圖與物件 ---- */
+function homeBuild(oldNpcs){
+  const w=HI.w,h=HI.h,rng=RNG(20261225);
+  const Sx={id:'home',w,h,L:LOCS[G.loc]||{n:'自宅',kind:'village'},th:TH.plain,solid:new Uint8Array(w*h),road:new Uint8Array(w*h),spr:[],npcs:[],inter:[],keep:[],img:null,sub:'',anch:{},home:1,foes:[]};
+  const cv=document.createElement('canvas');cv.width=w*ST;cv.height=h*ST;const c=cv.getContext('2d');
+  paper(c,w*ST,h*ST,rng,'#cfb27c','#b8935c');
+  c.strokeStyle='rgba(90,64,30,.28)';c.lineWidth=1;
+  for(let y=3*ST,k=0;y<h*ST;y+=16,k++){c.beginPath();c.moveTo(0,y);c.lineTo(w*ST,y);c.stroke();for(let x=(k%2)*40;x<w*ST;x+=80){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+16);c.stroke()}}
+  /* 牆：上方三格為正面牆，左右與下方為側牆；下方正中留門 */
+  const gw=c.createLinearGradient(0,0,0,3*ST);gw.addColorStop(0,'#e9dec2');gw.addColorStop(1,'#d8c9a4');c.fillStyle=gw;c.fillRect(0,0,w*ST,3*ST);
+  c.fillStyle='#9a7a4a';c.fillRect(0,2.45*ST,w*ST,.55*ST);c.strokeStyle=HI.ink;c.lineWidth=1.5;c.strokeRect(0,2.45*ST,w*ST,.55*ST);
+  c.strokeStyle='#5a3a2a';c.lineWidth=3;for(let x=0;x<=w;x+=5){c.beginPath();c.moveTo(x*ST,0);c.lineTo(x*ST,3*ST);c.stroke()}
+  c.fillStyle='#a8946a';c.fillRect(0,0,ST,h*ST);c.fillRect((w-1)*ST,0,ST,h*ST);c.fillStyle='#8a7650';c.fillRect(0,(h-1)*ST,9*ST,ST);c.fillRect(12*ST,(h-1)*ST,(w-12)*ST,ST);
+  c.strokeStyle=HI.ink;c.lineWidth=1.5;c.strokeRect(0,0,w*ST,h*ST);
+  /* 門：兩側門柱與踏墊 */
+  c.fillStyle='#5a3a2a';c.fillRect(9*ST-6,(h-1)*ST-4,6,ST+4);c.fillRect(12*ST,(h-1)*ST-4,6,ST+4);
+  c.fillStyle='#8a3a2a';c.fillRect(9.4*ST,(h-1)*ST-2,2.2*ST,12);c.strokeStyle='#d9a62b';c.lineWidth=1.2;c.strokeRect(9.4*ST,(h-1)*ST-2,2.2*ST,12);
+  /* 窗：兩扇紙窗 */
+  for(const x0 of[4.6,14.4]){const x=x0*ST,y=.5*ST;c.fillStyle='rgba(250,244,224,.95)';c.fillRect(x,y,1.1*ST,1.5*ST);c.strokeStyle='#5a3a2a';c.lineWidth=2;c.strokeRect(x,y,1.1*ST,1.5*ST);c.lineWidth=1;c.beginPath();c.moveTo(x+.55*ST,y);c.lineTo(x+.55*ST,y+1.5*ST);c.moveTo(x,y+.75*ST);c.lineTo(x+1.1*ST,y+.75*ST);c.stroke()}
+  /* 掛畫 */
+  {const x=9.55*ST,y=.35*ST;c.fillStyle='#f1e8cf';c.fillRect(x,y,.95*ST,1.9*ST);c.strokeStyle='#1d1a16';c.lineWidth=1.3;c.strokeRect(x,y,.95*ST,1.9*ST);c.fillStyle='#5a3a2a';c.fillRect(x-3,y-3,.95*ST+6,4);c.fillRect(x-3,y+1.9*ST-1,.95*ST+6,5);vtext(c,'歸去來',x+.475*ST,y+.28*ST,15,'#3a2f26',FONT_T)}
+  /* 地毯 */
+  c.fillStyle='#8a3a2a';c.fillRect(6*ST,7.2*ST,8*ST,4*ST);c.strokeStyle='#d9a62b';c.lineWidth=2;c.strokeRect(6.2*ST,7.4*ST,7.6*ST,3.6*ST);c.strokeStyle='rgba(217,166,43,.55)';c.lineWidth=1;c.strokeRect(6.6*ST,7.8*ST,6.8*ST,2.8*ST);
+  c.fillStyle='rgba(217,166,43,.5)';c.beginPath();c.ellipse(10*ST,9.2*ST,1.2*ST,.7*ST,0,0,6.3);c.fill();
+  const setS=(x0,y0,ww,hh)=>{for(let y=y0;y<y0+hh;y++)for(let x=x0;x<x0+ww;x++)if(x>=0&&y>=0&&x<w&&y<h)Sx.solid[y*w+x]=1};
+  const spr=(sp,x,y,s)=>Sx.spr.push({x,y,img:sp.img,ox:sp.ox,oy:sp.oy,s:s||1});
+  setS(0,0,w,3);setS(0,0,1,h);setS(w-1,0,1,h);setS(0,h-1,9,1);setS(12,h-1,w-12,1);
+  const ta=furnA(),tf=furnF();
+  spr(hsBed(),3.5*ST,6*ST);setS(2,3,3,3);
+  spr(hsFurn(ta),8*ST,6*ST);setS(7,3,2,3);
+  spr(hsChest(),12*ST,6*ST);setS(11,4,2,2);
+  spr(hsAnvil(tf),16.5*ST,6*ST);setS(15,3,3,3);
+  spr(hsTable(),15.5*ST,11.2*ST);setS(14,9,3,2);
+  spr(hsShelf(),2.2*ST,10.2*ST);setS(1,7,2,3);
+  spr(hsPlant(),17.5*ST,12.2*ST);setS(17,11,1,1);spr(hsPlant(),2.4*ST,12.4*ST);setS(2,12,1,1);
+  /* 互動 */
+  const I=(x,y,label,fn,r)=>Sx.inter.push({x,y,r:r||48,label,type:'fn',fn});
+  I(3.5*ST,6*ST+14,'歇息',()=>homeRest());
+  I(8*ST,6*ST+14,ta?'丹爐（'+FURN_ALC[ta].n+'）':'空置的丹爐位',()=>homeAlchHere());
+  I(12*ST,6*ST+14,'儲物箱',()=>homeStash());
+  I(16.5*ST,6*ST+14,tf?'鍛造台（'+FURN_FG[tf].n+'）':'空置的鍛台位',()=>homeForgeHere());
+  I(10.05*ST,3*ST+16,'掛畫',()=>homeScroll(),40);
+  I(15.5*ST,11.2*ST+14,'茶几',()=>say('','茶几上一壺粗茶，尚有餘溫。\n（在家喝茶，不必付錢，也無須趕路。）'),50);
+  I(2.2*ST,10.2*ST+14,'書架',()=>say('','架上多是江湖雜記與藥典、鍛譜，翻來翻去，讀得最熟的還是自己的舊筆記。'),46);
+  I(10.5*ST,(h-1)*ST-8,'出門',()=>homeLeave(),44);
+  /* 管家：不再兼任選單，只是家裡的一個人 */
+  const old=oldNpcs&&oldNpcs[0];
+  Sx.npcs.push(old||{id:'home_steward',loc:G.loc,n:'管家',x:4.6*ST,y:10.9*ST,ph:rng()*6,look:{rb:'#5a6a7a',hr:'bun',wp:'none'},
+    lines:['少主回來啦。茶是新沏的，爐火也都照看著。','您出門在外，宅中大小事，老朽盯著，不必掛心。','丹爐在那頭，鍛台在這頭，要用就用，只是莫把屋子燒了。','您存的東西，我都按樣數記在冊子上，一件不少。']});
+  Sx.img=cv;Sx.spawn={x:10.5*ST,y:(h-2)*ST};Sx.exitX=[9*ST,12*ST];
+  return Sx;
+}
+/* ---- 物件互動 ---- */
+async function homeRest(){
+  const i=await ask('','床鋪整潔，被褥鬆軟。\n要歇一夜嗎？（傷勢內力盡復，並記下此處為歸處）',['歇息','不必']);
+  if(i!==0)return;
+  await fadeTo(1);const s=stat();G.p.hp=s.mhp;G.p.mp=s.mmp;G.home=G.loc;await fadeTo(0);hud();toast('一夜好眠，傷勢內力盡復');sfx('inn');if(typeof autosave==='function')autosave(true);
+}
+async function homeAlchHere(){await homeAlch({n:'丹爐'});homeRefresh()}
+async function homeForgeHere(){await homeForge({n:'鍛造台'});homeRefresh()}
+async function homeStash(){await stashMenu({n:'儲物箱'})}
+async function homeScroll(){
+  const a=alcLv(),f=fgLv();
+  await say('','掛畫上題著「歸去來」三字，筆意閒適。\n畫旁小字，記著主人的功課：\n　丹道 '+a+' 級〈'+ALC_TITLE[a]+'〉　鍛造 '+f+' 級〈'+FG_TITLE[f]+'〉\n　丹爐：'+FURN_ALC[furnA()].n+'　鍛台：'+FURN_FG[furnF()].n);
+}
+/* 換了爐砧後重畫室內（保留人物與玩家位置） */
+function homeRefresh(){if(!S||!S.home)return;S=homeBuild(S.npcs)}
+async function homeEnter(){
+  G.busy=true;sfx('door');await fadeTo(1);
+  HT={S:S,x:G.p.x,y:G.p.y};S=homeBuild();
+  G.p.x=S.spawn.x;G.p.y=S.spawn.y;G.p.fx=0;G.p.fy=-1;
+  await fadeTo(0);banner('自宅',LOCS[G.loc].n+'．一處安身之所');G.busy=false;hud();if(typeof autosave==='function')autosave();
+}
+async function homeLeave(){
+  G.busy=true;sfx('door');await fadeTo(1);
+  const T=HT&&HT.S&&HT.S.id===G.loc?HT.S:null;HT=null;
+  if(T){S=T;homeSync(S);const H=S.hx;if(H){G.p.x=(H.bx+H.bw/2)*ST;G.p.y=(H.by+H.bh)*ST+38}else{G.p.x=S.spawn.x;G.p.y=S.spawn.y}}
+  else{S=getScene(G.loc);homeSync(S);G.p.x=S.spawn.x;G.p.y=S.spawn.y}
+  G.p.fx=0;G.p.fy=1;await fadeTo(0);G.busy=false;hud();
+}
+function homeTick(){
+  const p=G.p;$('h-where').textContent='自宅';
+  if(p.y>(S.h-1)*ST+2&&p.x>S.exitX[0]&&p.x<S.exitX[1])homeLeave();
+}
+
+/* ===== 1.12.1 煉丹（一）：品質變體、火譜、火候模擬、評分（純邏輯，沒有介面） =====
+   在自宅丹爐「親自掌火」：控火（看火色與沸聲，三段火候）→ 入藥引 → 凝丹收丹。
+   成績換成丹品：失敗／常品／上品／極品。上品、極品是另一種物品（id＝q{a|b}_{原丹id}），開機時就全部登記好，
+   所以存檔裡只是多了幾種物品 id，舊存檔與存檔格式都不受影響。 */
+const QV={a:{n:'上品',mul:1.25,pm:1.3},b:{n:'極品',mul:1.5,pm:1.7}};
+function qvMake(tier,id){
+  const base=ITEMS[id],q=QV[tier];if(!base||base.t!=='med'||!q)return null;
+  const k='q'+tier+'_'+id;if(ITEMS[k])return k;
+  const it=Object.assign({},base,{n:q.n+base.n,p:Math.max(base.p+1,Math.round(base.p*q.pm)),d:base.d+'（'+q.n+'：火候與丹氣俱佳，藥力更足。）',qv:tier});
+  if(base.hp)it.hp=Math.round(base.hp*q.mul);if(base.mp)it.mp=Math.round(base.mp*q.mul);
+  ITEMS[k]=it;return k;
+}
+RECIPES.forEach(R=>{if(ITEMS[R.out]&&ITEMS[R.out].t==='med'){qvMake('a',R.out);qvMake('b',R.out)}});
+/* 火色：熱度 0～100 → 顏色與火名 */
+const rName=R=>R.name||ITEMS[R.out].n,rType=R=>R.z||ITEMS[R.out].t;
+const FIRE_NAMES=[[0,'微火'],[35,'文火'],[55,'武火'],[75,'猛火'],[90,'純青之火']];
+function fireName(h){let n='';for(const[v,s]of FIRE_NAMES)if(h>=v)n=s;return n}
+const FIRE_STOPS=[[0,[58,28,20]],[25,[150,40,26]],[45,[222,92,30]],[65,[240,160,40]],[82,[250,224,130]],[100,[210,235,255]]];
+function fireRGB(h){
+  h=Math.max(0,Math.min(100,h));let i=0;while(i<FIRE_STOPS.length-2&&h>FIRE_STOPS[i+1][0])i++;
+  const a=FIRE_STOPS[i],b=FIRE_STOPS[i+1],f=(h-a[0])/(b[0]-a[0]);
+  return a[1].map((v,k)=>Math.round(v+(b[1][k]-v)*f));
+}
+const fireCss=(h,al)=>{const c=fireRGB(h);return 'rgba('+c[0]+','+c[1]+','+c[2]+','+(al==null?1:al)+')'};
+function alcHash(s){let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h}
+/* 火譜：每種丹各有三段目標熱度；丹方越高，火越難控 */
+function alcPlan(R){
+  const lv=R.lv|0,hs=alcHash(R.hk||R.out),base=lv<=2?[38,52,40]:lv<=5?[44,64,50]:[50,76,58];
+  const t=base.map((v,i)=>Math.round(v+(((hs>>(i*4))&15)-7.5)*.9));
+  return{t,half:Math.max(3.2,7.6-lv*.6),gust:9+2.4*lv,dur:4.5,grace:.9};
+}
+/* 火候一步：s＝{h 熱度,w 爐風,gust}；inp＝{up 加柴,dn 掩火} */
+function alcStep(s,inp,dt,rnd){
+  const cool=9+.16*s.h;
+  s.d=(s.d||0)+((inp.up?1:inp.dn?-1:0)-(s.d||0))*Math.min(1,dt*4.5); /* 風門有慣性，不是一按就到 */
+  s.w=s.w*(1-Math.min(1,dt*1.2))+(rnd()-.5)*s.gust*dt*7;
+  s.h+=((s.d>0?s.d*46:s.d*40)-cool+s.w)*dt;
+  s.h=Math.max(0,Math.min(100,s.h));
+}
+/* 某段火候的成績累加：在目標帶內滿分，兩倍帶寬內給部分分 */
+function alcScoreAdd(acc,h,target,half,dt){
+  const d=Math.abs(h-target);acc.t+=dt;acc.sum+=dt*(d<=half?1:d<=half*1.8?.25:0);
+}
+/* 凝丹：丹氣在某一刻最盛，於窗口內收丹；回傳 0～1 */
+function alcWindow(R,ft,yin){return Math.max(.2,(.5-.025*(R.lv|0)+.03*(ft|0))*(yin==='tea'?1.3:yin==='wine'?.85:1))}
+function alcCondense(d,ww){if(d==null)return 0;if(d<=ww*.35)return 1;if(d<=ww)return 1-(d-ww*.35)/(ww*.65)*.6;return Math.max(0,.2*(1-(d-ww)/ww))}
+/* 藥引 */
+const YIN={tea:{n:'茶引',d:'清心定氣，收丹的時機放寬。',items:['tea']},
+  wine:{n:'酒引',d:'藥力外達，成績略加，但收丹的時機收窄。',items:['jiu','dukang','grape','kumis']},
+  ginseng:{n:'參引',d:'護住丹心：萬一丹廢，藥材不損。',items:['ginseng','cordyceps','lingzhi']}};
+const yinOf=id=>{for(const k in YIN)if(YIN[k].items.includes(id))return k;return null};
+/* 評等：成績→失敗(x)／常品(n)／上品(a)／極品(b) */
+function alcGrade(R,acc,s3,o){
+  const lvb=Math.min(.2,.04*Math.max(0,alcLv()-(R.lv|0))),fb=.03*(o.ft|0),yb=o.yin==='wine'?.06:0;
+  const Q=.7*acc+.3*s3+lvb+fb+yb,pill=!R.free&&ITEMS[R.out].t==='pill',need=pill?.5:.35;
+  let g=(Q<need||acc<.3)?'x':Q<.62?'n':Q<.85?'a':'b';if(pill&&g!=='x')g='n';
+  return{Q,g};
+}
+const GRADE_N={x:'丹廢',n:'成丹',a:'上品',b:'極品'};
+/* 檢查能不能起爐（不含亂數、不扣東西）。回傳 null＝可以；否則 {r:原因} */
+function alchCheck(out){
+  const R=RECIPE[out];if(!R)return{r:'none'};
+  if(!recipeKnown(out))return{r:'unk',R};
+  if(alcLv()<R.lv)return{r:'lock',R};
+  if((R.ft|0)>ALC_CTX.ft)return{r:'furn',R};
+  if(ITEMS[out].t==='pill'&&pillLeft(out)<=0)return{r:'cap',R};
+  const lack=Object.keys(R.m).filter(k=>cnt(k)<R.m[k]);if(lack.length)return{r:'mat',R,lack};
+  return null;
+}
+/* 依評等落帳：扣藥材、給丹、加歷練。參引護丹心：丹廢時藥材不損 */
+function alcApply(R,g,yin){
+  if(g==='x'){
+    if(yin!=='ginseng')for(const k in R.m)delItem(k,Math.floor(R.m[k]/2));
+    return{ok:false,id:null,ups:alcGain(R.lv|0,false)};
+  }
+  for(const k in R.m)delItem(k,R.m[k]);
+  let id=R.out;if(ITEMS[R.out].t==='med'&&(g==='a'||g==='b'))id=qvMake(g,R.out)||R.out;
+  addItem(id);
+  return{ok:true,id,ups:alcGain((R.lv|0)+(g==='b'?1:0),true)};
+}
+
+/* ===== 1.12.1 煉丹（二）：掌火小遊戲的畫面、音效與操作 =====
+   階段：說明 → 控火（三候）→ 入藥引 → 凝丹收丹 → 結果。
+   聲與色合為一體：火色告訴你「火大不大」，爐面氣泡與沸聲的節奏告訴你「藥性穩不穩」——
+   穩定的咕嚕聲＝火候對；急促的爆裂聲＝太旺；稀疏微弱＝太冷。靜音時氣泡畫面給同樣的訊息。 */
+SFX.bub=(t,d,o)=>{const c=AU.ctx,os=c.createOscillator(),g=c.createGain(),f=o.f||210;os.type='sine';os.frequency.setValueAtTime(f,t);os.frequency.exponentialRampToValueAtTime(f*1.9,t+.07);auEnv(g.gain,t,o.v||.22,.004,.06,.2,.09,.07);os.connect(g);g.connect(d);os.start(t);os.stop(t+.3)};
+SFX.crack=(t,d,o)=>{auNz(t,.07,d,{type:'bandpass',f:4200,f2:2400,q:2,v:o.v||.2,a:.001});SFX.bub(t,d,{f:420+Math.random()*260,v:.1})};
+SFX.simm=(t,d)=>SFX.bub(t,d,{f:120,v:.08});
+SFX.tick=(t,d)=>{auDrum('wood',t,.28,d)};
+SFX.ding=(t,d,o)=>auBell(t,o&&o.hi?1568:1175,.3,d,{tau:.9,p:[[1,1,1],[2.4,.4,.6]]});
+Object.assign(SG,{bub:9,crack:9,simm:9,tick:11,ding:3});
+const ALCG={auto:null,ts:1,open:false}; /* auto／ts：測試用鉤子（自動控火、時間加速），正常遊玩用不到 */
+function alcPlay(R,ft){return new Promise(resolve=>{
+  const P=alcPlan(R),W=640,H=360,rnd=Math.random;
+  const root=document.createElement('div');root.className='modal';root.id='alchg';
+  root.innerHTML='<div class="panel" style="width:min(720px,100%)"><div class="tabs"><h3 style="margin:0">掌火煉丹</h3><button class="btn x" id="ag-x">罷手</button></div><div class="mbody" style="padding:8px 10px"><canvas id="ag-cv" width="'+W+'" height="'+H+'" style="width:100%;display:block;border:1.5px solid var(--ink);touch-action:none"></canvas><div id="ag-msg" style="min-height:3.2em;margin:6px 2px;font-size:15px;line-height:1.55"></div><div id="ag-ctl" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-bottom:4px"></div></div></div>';
+  $('app').appendChild(root);ALCG.open=true;
+  const cvs=$('ag-cv'),c=cvs.getContext('2d'),msg=$('ag-msg'),ctl=$('ag-ctl');
+  const st={stage:'intro',ph:0,pt:0,s:{h:30,w:0,d:0,gust:P.gust},inp:{up:0,dn:0},accs:[],yin:null,sc:{t:0,sum:0},tc:0,ct:0,tp:null,bub:[],nb:0,tick:0,res:null,done:false,glow:0,end:0};
+  let raf=0,last=performance.now(),tot=0;
+  ALCG.st=st;st.act=()=>onAct();st.P=P;
+  const hnd={act:()=>onAct(),esc:()=>abort()};uiPush(hnd);
+  const finish=r=>{if(st.done)return;st.done=true;cancelAnimationFrame(raf);removeEventListener('keydown',kd);removeEventListener('keyup',ku);uiPop(hnd);root.remove();ALCG.open=false;resolve(r)};
+  const setCtl=list=>{ctl.innerHTML='';list.forEach(([t,fn,hold])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.style.minWidth='7.5em';b.style.padding='10px 16px';
+    if(hold){const on=()=>{hold(1);b.classList.add('on')},off=()=>{hold(0);b.classList.remove('on')};b.addEventListener('pointerdown',e=>{on();e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));b.style.touchAction='none';b.style.userSelect='none'}
+    else b.addEventListener('click',fn);ctl.appendChild(b)})};
+  const mat=Object.keys(R.m).map(k=>ITEMS[k].n+'×'+R.m[k]).join('、');
+  const planTxt=P.t.map((v,i)=>'第'+['一','二','三'][i]+'候·'+fireName(v)).join('　→　');
+  /* ---- 階段切換 ---- */
+  function toIntro(){st.stage='intro';
+    msg.innerHTML='<b>'+rName(R)+'</b>　用藥：'+mat+'<br>火譜：'+planTxt+'。<br><span style="color:var(--ink3)">按住「加柴」升火、按住「掩火」降火（電腦：↑／W／空白鍵＝加柴；↓／S／Shift＝掩火），讓火色停在右側金色標記帶裡。留意爐面氣泡：咕嚕均勻＝穩。</span>';
+    setCtl([['起爐',()=>toFire()]])}
+  function toFire(){st.stage='fire';st.ph=0;st.pt=0;st.sc={t:0,sum:0};st.accs=[];st.s={h:30,w:0,d:0,gust:P.gust};setCtl([['加柴 ▲',null,v=>{st.inp.up=v}],['掩火 ▼',null,v=>{st.inp.dn=v}]]);fireMsg()}
+  function fireMsg(){msg.innerHTML='第'+['一','二','三'][st.ph]+'候：'+fireName(P.t[st.ph])+'。<span style="color:var(--ink3)">先把火色引到標記帶，再穩住。</span>'}
+  function toYin(){
+    st.stage='yin';st.inp.up=st.inp.dn=0;
+    const opts=[['不加藥引',()=>pickYin(null,null)]];
+    for(const k in YIN)for(const id of YIN[k].items)if(cnt(id)>0)opts.push([ITEMS[id].n+'×'+cnt(id)+'（'+YIN[k].n+'）',()=>pickYin(k,id)]);
+    msg.innerHTML='火候已畢。入一味藥引？<br><span style="color:var(--ink3)">茶引：收丹時機放寬　酒引：成績略加、收丹時機收窄　參引：丹廢時藥材不損。（藥引用掉即耗）</span>';
+    setCtl(opts)}
+  function pickYin(k,id){if(id){delItem(id,1)}st.yin=k;toCond()}
+  function toCond(){
+    st.stage='cond';st.ww=alcWindow(R,ft,st.yin);st.tc=1.5+rnd()*.8;st.ct=0;st.tp=null;st.tick=0;
+    msg.innerHTML='凝丹：丹氣漸漸向爐心聚攏，<b>聚到最亮的一刻</b>按「收丹」（空白鍵／Enter／點畫面）。留意三聲輕響，第四拍即是。';
+    setCtl([['收丹',()=>onAct()]])}
+  function endAll(){
+    const acc=st.accs.length?st.accs.reduce((a,b)=>a+b,0)/3:0,d=st.tp==null?null:Math.abs(st.tp-st.tc),s3=alcCondense(d,st.ww||.4);
+    st.res={acc,s3,yin:st.yin};st.stage='result';st.end=performance.now();
+    const gd=alcGrade(R,acc,s3,{ft,yin:st.yin});st.res.g=gd.g;
+    const hi=gd.g==='b'||gd.g==='a';sfx(hi?'ding':'bub',hi?{hi:gd.g==='b'}:{f:150});
+    msg.innerHTML='火候 <b>'+Math.round(acc*100)+'%</b>　凝丹 <b>'+Math.round(s3*100)+'%</b>　→ <b style="color:var(--seal)">'+GRADE_N[gd.g]+'</b>';
+    setCtl([])}
+  function abort(){
+    if(st.stage==='intro'||st.stage==='yin'&&false){finish({aborted:true});return}
+    if(st.stage==='result')return;
+    /* 中途撒手：視同丹廢（藥材照損），避免「打壞了就重來」 */
+    st.accs=st.accs.concat([0,0,0]).slice(0,3);st.tp=null;st.yin=st.yin||null;endAll()}
+  function onAct(){
+    if(st.stage==='intro')toFire();
+    else if(st.stage==='cond'&&st.tp==null){st.tp=st.ct;endAll()}
+    else if(st.stage==='result')finish(st.res)}
+  $('ag-x').addEventListener('click',abort);
+  cvs.addEventListener('pointerdown',()=>{if(st.stage==='cond')onAct()});
+  const kd=e=>{if(e.repeat)return;if(st.stage==='fire'){if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space')st.inp.up=1;else if(e.code==='ArrowDown'||e.code==='KeyS'||e.code==='ShiftLeft'||e.code==='ShiftRight')st.inp.dn=1}};
+  const ku=e=>{if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space')st.inp.up=0;else if(e.code==='ArrowDown'||e.code==='KeyS'||e.code==='ShiftLeft'||e.code==='ShiftRight')st.inp.dn=0};
+  addEventListener('keydown',kd);addEventListener('keyup',ku);
+  /* ---- 氣泡與聲音（聲與畫面同源）---- */
+  function bubble(kind){
+    const rx=70+rnd()*20;const ang=rnd()*6.28,rr=Math.sqrt(rnd());
+    st.bub.push({x:240+Math.cos(ang)*rr*rx,y:150+Math.sin(ang)*rr*9,r:kind==='crack'?2+rnd()*3:kind==='simm'?2+rnd()*2:5+rnd()*5,life:0,max:kind==='crack'?.35:.7,kind});
+    if(kind==='bub')sfx('bub',{f:190+rnd()*60});else if(kind==='crack')sfx('crack');else sfx('simm')}
+  function fireTick(dt){
+    const s=st.s,P_=P,tg=P_.t[st.ph],d=s.h-tg,inb=Math.abs(d)<=P_.half;
+    st.nb-=dt;if(st.nb<=0){const k=inb?'bub':d>0?'crack':'simm';bubble(k);st.nb=k==='bub'?.55:k==='crack'?.13+rnd()*.08:1.05+rnd()*.3}
+    st.glow+=((inb?1:0)-st.glow)*Math.min(1,dt*6)}
+  /* ---- 主迴圈 ---- */
+  function frame(now){
+    raf=requestAnimationFrame(frame);
+    let dt=Math.min(.05,(now-last)/1000)*(ALCG.ts||1);last=now;if(st.done)return;
+    const sub=Math.max(1,Math.ceil(dt/.02));
+    for(let i=0;i<sub;i++){const d=dt/sub;
+      if(st.stage==='fire'){
+        if(ALCG.auto)ALCG.auto(st,P);
+        alcStep(st.s,st.inp,d,rnd);st.pt+=d;
+        if(st.pt>=P.grace)alcScoreAdd(st.sc,st.s.h,P.t[st.ph],P.half,d);
+        fireTick(d);
+        if(st.pt>=P.dur){st.accs.push(st.sc.t>0?st.sc.sum/st.sc.t:0);st.sc={t:0,sum:0};st.pt=0;st.ph++;if(st.ph>=3)toYin();else fireMsg()}
+      }else if(st.stage==='cond'){
+        st.ct+=d;
+        const k=Math.floor((st.ct-(st.tc-.9))/.3);if(k>=0&&k<=2&&k>st.tick-1&&k===st.tick){sfx('tick');st.tick++}
+        if(ALCG.auto&&ALCG.auto.cond&&st.tp==null)ALCG.auto.cond(st);
+        if(st.ct>st.tc+st.ww+.7&&st.tp==null){st.tp=null;endAll()}
+      }else if(st.stage==='result'){if(ALCG.auto&&performance.now()-st.end>150)onAct()}
+    }
+    st.bub=st.bub.filter(b=>(b.life+=dt)<b.max);
+    draw();
+  }
+  function draw(){
+    const s=st.s,h=s.h;c.clearRect(0,0,W,H);
+    const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a221a');g.addColorStop(1,'#15110d');c.fillStyle=g;c.fillRect(0,0,W,H);
+    /* 火焰 */
+    const fb=300,fh=14+h*1.15;
+    for(let k=0;k<7;k++){const x=180+k*20,hh=fh*(.6+.4*Math.sin(performance.now()/130+k*1.7)*.5+.4)*(k===3?1.1:k%2?.8:.95);
+      c.fillStyle=fireCss(Math.max(10,h-8+k*1.5),.92);c.beginPath();c.moveTo(x-12,fb);c.quadraticCurveTo(x-6,fb-hh*.55,x+Math.sin(performance.now()/170+k)*4,fb-hh);c.quadraticCurveTo(x+8,fb-hh*.5,x+12,fb);c.closePath();c.fill();
+      c.fillStyle=fireCss(Math.min(100,h+18),.75);c.beginPath();c.moveTo(x-6,fb);c.quadraticCurveTo(x-3,fb-hh*.35,x,fb-hh*.62);c.quadraticCurveTo(x+4,fb-hh*.3,x+6,fb);c.closePath();c.fill()}
+    /* 爐（依爐階上色） */
+    const col=(typeof HFC!=='undefined'?HFC[Math.max(1,ft|0)]:'#8a7a5a');
+    c.lineWidth=2;c.strokeStyle='#1d1a16';c.fillStyle='#4a3a2a';for(const x of[170,240,310]){c.fillRect(x-8,fb-6,16,12);c.strokeRect(x-8,fb-6,16,12)}
+    c.fillStyle=col;c.beginPath();c.moveTo(150,150);c.quadraticCurveTo(138,230,175,262);c.lineTo(305,262);c.quadraticCurveTo(342,230,330,150);c.closePath();c.fill();c.stroke();
+    c.fillStyle='rgba(255,255,255,.14)';c.fillRect(165,170,12,80);
+    c.fillStyle='rgba(0,0,0,.18)';c.fillRect(300-14,170,12,80);
+    /* 液面與氣泡 */
+    const lq=c.createRadialGradient(240,150,4,240,150,90);lq.addColorStop(0,fireCss(Math.min(100,h*.8+10),.85));lq.addColorStop(1,'#2a1c14');
+    c.fillStyle=lq;c.beginPath();c.ellipse(240,150,86,15,0,0,6.3);c.fill();c.strokeStyle='#1d1a16';c.stroke();c.beginPath();c.ellipse(240,148,92,17,0,0,6.3);c.stroke();
+    for(const b of st.bub){const a=1-b.life/b.max,y=b.y-b.life*18;c.strokeStyle='rgba(255,236,190,'+(.85*a).toFixed(2)+')';c.fillStyle='rgba(255,236,190,'+(.18*a).toFixed(2)+')';c.lineWidth=1.4;c.beginPath();c.arc(b.x,y,b.r*(.7+.5*b.life/b.max),0,6.3);c.fill();c.stroke()}
+    /* 蒸氣 */
+    if(h>20){c.strokeStyle='rgba(220,210,190,'+Math.min(.35,h/260).toFixed(2)+')';c.lineWidth=3;for(let k=0;k<3;k++){const x=210+k*30,ph=performance.now()/600+k;c.beginPath();c.moveTo(x,130);c.bezierCurveTo(x+10*Math.sin(ph),110,x-10*Math.sin(ph),90,x+6*Math.sin(ph+1),68);c.stroke()}}
+    /* 穩定光暈 */
+    if(st.stage==='fire'&&st.glow>.02){c.strokeStyle='rgba(255,224,120,'+(.5*st.glow).toFixed(2)+')';c.lineWidth=5;c.shadowColor='rgba(255,210,90,.9)';c.shadowBlur=14*st.glow;c.beginPath();c.ellipse(240,205,112,86,0,0,6.3);c.stroke();c.shadowBlur=0}
+    /* 溫度計 */
+    const gx=520,gy0=50,gy1=310,gw=28,gg=c.createLinearGradient(0,gy1,0,gy0);FIRE_STOPS.forEach(([v,rgb])=>gg.addColorStop(v/100,'rgb('+rgb.join(',')+')'));
+    c.fillStyle=gg;c.fillRect(gx,gy0,gw,gy1-gy0);c.strokeStyle='#e8dfc8';c.lineWidth=1.5;c.strokeRect(gx,gy0,gw,gy1-gy0);
+    const Y=v=>gy1-(gy1-gy0)*v/100;
+    if(st.stage==='fire'){
+      P.t.forEach((v,i)=>{if(i!==st.ph){c.strokeStyle='rgba(232,223,200,.35)';c.lineWidth=1;c.beginPath();c.moveTo(gx+gw,Y(v));c.lineTo(gx+gw+8,Y(v));c.stroke()}});
+      const tg=P.t[st.ph],y0=Y(tg+P.half),y1=Y(tg-P.half);c.fillStyle='rgba(255,255,255,.22)';c.fillRect(gx-6,y0,gw+12,y1-y0);c.strokeStyle='#fff6c8';c.lineWidth=2;c.strokeRect(gx-6,y0,gw+12,y1-y0);
+      c.fillStyle='#fff6c8';c.font='14px '+FONT_B;c.textAlign='left';c.fillText('標記',gx+gw+12,Y(tg)+5);
+    }
+    c.fillStyle=fireCss(h);c.strokeStyle='#1d1a16';c.lineWidth=1.5;c.beginPath();c.moveTo(gx-4,Y(h));c.lineTo(gx-20,Y(h)-9);c.lineTo(gx-20,Y(h)+9);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#e8dfc8';c.font='13px '+FONT_B;c.textAlign='center';c.fillText('熱',gx+gw/2,gy0-8);
+    /* 標題與進度 */
+    c.textAlign='left';c.fillStyle='#e8dfc8';c.font='18px '+FONT_T;
+    if(st.stage==='fire'){c.fillText('第'+['一','二','三'][st.ph]+'候　'+fireName(P.t[st.ph]),20,28);c.fillStyle='rgba(232,223,200,.2)';c.fillRect(20,38,300,6);c.fillStyle='#d9a62b';c.fillRect(20,38,300*Math.min(1,st.pt/P.dur),6)}
+    else if(st.stage==='cond'){c.fillText('凝丹',20,28)}
+    else if(st.stage==='yin'){c.fillText('入藥引',20,28)}
+    else if(st.stage==='result'&&st.res){c.fillText('丹成之際',20,28)}
+    else c.fillText(rName(R),20,28);
+    /* 凝丹圈 */
+    if(st.stage==='cond'||(st.stage==='result'&&st.tp!=null)){
+      const t=st.stage==='cond'?st.ct:st.tp,rr=t<=st.tc?120-(120-26)*(t/st.tc):26+(t-st.tc)*70;
+      c.strokeStyle='rgba(255,236,170,.9)';c.lineWidth=3;c.beginPath();c.arc(240,205,Math.max(8,rr),0,6.3);c.stroke();
+      c.strokeStyle='rgba(217,166,43,.9)';c.setLineDash([5,4]);c.lineWidth=2;c.beginPath();c.arc(240,205,26,0,6.3);c.stroke();c.setLineDash([]);
+      const near=Math.max(0,1-Math.abs(t-st.tc)/(st.ww||.4));c.fillStyle='rgba(255,236,170,'+(.5*near).toFixed(2)+')';c.beginPath();c.arc(240,205,26*near+4,0,6.3);c.fill()}
+  }
+  toIntro();raf=requestAnimationFrame(frame);
+})}
+
+/* ===== 1.12.1 煉丹（三）：家中丹爐接上掌火小遊戲 ===== */
+async function doBrew(n,out){
+  ALC_CTX.ft=furnA();ALC_CTX.home=true;
+  const R=RECIPE[out],chk=alchCheck(out);
+  if(chk){hud();await say('',alcMsg(chk,out));return}
+  const i=await ask(n.n,'「'+ITEMS[out].n+'」　'+matText(R)+'\n親自掌火：火候得宜，可煉出上品、極品（丹藥類只分成敗）；\n交給藥童：照舊，成敗看運氣，品質平平。',['親自掌火','交給藥童','再想想']);
+  if(i===1)return doBrewOld(n,out);
+  if(i!==0)return;
+  const r=await alcPlay(R,furnA());
+  if(r.aborted)return;
+  const gd=alcGrade(R,r.acc,r.s3,{ft:furnA(),yin:r.yin}),ap=alcApply(R,gd.g,r.yin);
+  let m;
+  if(ap.ok){sfx('brew');const nm=ITEMS[ap.id].n;m='丹成！'+(gd.g==='b'?'爐中紫氣一閃，':gd.g==='a'?'丹色圓潤，':'')+'得「'+nm+'」。'}
+  else{sfx('brewfail');m='火候或收丹失當，這一爐廢了。'+(r.yin==='ginseng'?'幸得參引護住丹心，藥材未損。':'藥材退回一半（單枚者未損）。')}
+  if(ap.ups&&ap.ups.length){const nl=ap.ups[ap.ups.length-1];m+='\n丹道精進，晉至 '+nl+' 級〈'+ALC_TITLE[nl]+'〉！';setTimeout(()=>sfx('levelup'),650)}
+  hud();await say('',m);
+}
+
+/* ===== 1.12.2 鍛造（一）：親手鍛打的畫面與音效 =====
+   階段：說明 → 下錘（看鐵色）→ 淬火（選液）→ 磨鋒（打拍子）→ 銘文。
+   聲色一體：鐵色決定該不該落錘；錘聲也會說話——過熱的鐵悶沉無力、火候正好的鐵清亮悠長、冷鐵尖細發脆。 */
+SFX.hamr=(t,d,o)=>{ /* o.k：'hot' 悶、'good' 亮、'cold' 脆、'burn' 噗 */
+  if(o.k==='good'){auBell(t,1500,.32,d,{tau:.7,p:[[1,1,1],[2.4,.5,.7],[3.9,.3,.5]]});auDrum('bangzi',t,.35,d)}
+  else if(o.k==='cold'){auBell(t,3300,.24,d,{tau:.18,p:[[1,1,1],[1.6,.5,.3]]})}
+  else if(o.k==='burn'){auNz(t,.3,d,{type:'lowpass',f:500,f2:120,q:.8,v:.3,a:.005})}
+  else{auDrum('taiko',t,.3,d);auBell(t,260,.18,d,{tau:.12,p:[[1,1,1]]})}};
+SFX.grind=(t,d)=>{auNz(t,.14,d,{type:'bandpass',f:5200,f2:3200,q:1.4,v:.14,a:.01})};
+SFX.beat=(t,d,o)=>{auDrum('wood',t,o&&o.lead?.2:.34,d)};
+SFX.quench=(t,d)=>{auNz(t,.9,d,{type:'bandpass',f:3000,f2:6500,q:.8,v:.3,a:.02})};
+Object.assign(SG,{hamr:6,grind:8,beat:10,quench:5});
+const FGG={auto:null,ts:1,open:false};
+/* 下錘的規矩：鐵色落在「橙黃」帶內才是好錘；錘數隨鍛法等級增加 */
+const fgBlows=R=>3+Math.floor((R.lv|0)/3);
+const fgWin=(R,ft)=>Math.max(6,12.5-.5*(R.lv|0)+1.2*(ft|0));
+const FG_CENTER=68;
+function fgBlowQ(h,half){
+  if(h>=90)return{q:0,k:'burn',t:'燒鐵了！'};
+  const d=h-FG_CENTER,a=Math.abs(d);
+  if(a<=half*.45)return{q:1,k:'good',t:'好錘！'};
+  if(a<=half)return{q:.7,k:'good',t:'尚可。'};
+  const k=d>0?'hot':'cold';
+  return{q:a<=half*1.8?.3:0,k,t:d>0?'鐵太熱，錘下去發軟。':'鐵太冷，錘下去發脆。'};
+}
+/* 淬火液：lv＝所需鍛造等級；kind 決定效果（武器：酒→暴擊、藥→吸血、毒→毒傷；防具：酒→身法、藥→氣血） */
+const QLIQ=[
+  {k:'water',n:'清水',lv:1,d:'穩當，無增益也無風險。'},
+  {k:'wine',n:'烈酒',lv:3,items:['jiu','dukang','grape','kumis'],d:'激得鐵質堅脆，武器添暴擊、防具添身法。手若不穩，易裂。'},
+  {k:'herb',n:'藥汁',lv:4,med:1,d:'湯藥入鋒，武器可吸血、防具添氣血。耗一份藥。'},
+  {k:'venom',n:'毒汁',lv:5,items:['yaodan'],wpn:1,d:'蛇膽毒汁淬刃，出手附毒傷；然而質地易脆，偶有瑕疵。'}];
+function fgPlay(R,ft){return new Promise(resolve=>{
+  const W=640,H=360,rnd=Math.random,N=fgBlows(R),half=fgWin(R,ft),isW=rType(R)==='wpn';
+  const iv=Math.max(.5,.78-.03*(R.lv|0)),NB=6;
+  const root=document.createElement('div');root.className='modal';root.id='fgg';
+  root.innerHTML='<div class="panel" style="width:min(720px,100%)"><div class="tabs"><h3 style="margin:0">親手鍛造</h3><button class="btn x" id="fg-x">罷手</button></div><div class="mbody" style="padding:8px 10px"><canvas id="fg-cv" width="'+W+'" height="'+H+'" style="width:100%;display:block;border:1.5px solid var(--ink);touch-action:none"></canvas><div id="fg-msg" style="min-height:3.2em;margin:6px 2px;font-size:15px;line-height:1.55"></div><div id="fg-ctl" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-bottom:4px"></div></div></div>';
+  $('app').appendChild(root);FGG.open=true;
+  const cvs=$('fg-cv'),c=cvs.getContext('2d'),msg=$('fg-msg'),ctl=$('fg-ctl');
+  const st={stage:'intro',h:18,heat:0,bi:0,bt:0,cd:0,qs:[],liq:null,beats:[],tmr:0,taps:[],g:{sum:0,pen:0},s3:0,ins:'',fb:'',fbT:0,spark:[],sw:0,swing:0,lastQ:null,done:false};
+  let raf=0,last=performance.now();
+  const hnd={act:()=>onAct(),esc:()=>abort()};uiPush(hnd);
+  FGG.st=st;st.act=()=>onAct();st.N=N;st.half=half;
+  const finish=r=>{if(st.done)return;st.done=true;cancelAnimationFrame(raf);removeEventListener('keydown',kd);removeEventListener('keyup',ku);uiPop(hnd);root.remove();FGG.open=false;resolve(r)};
+  const setCtl=list=>{ctl.innerHTML='';list.forEach(([t,fn,hold,dis])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.style.minWidth='7.5em';b.style.padding='10px 16px';
+    if(dis){b.style.opacity='.45';b.title='';}
+    if(hold){const on=()=>{hold(1);b.classList.add('on')},off=()=>{hold(0);b.classList.remove('on')};b.addEventListener('pointerdown',e=>{on();e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off));b.style.touchAction='none';b.style.userSelect='none'}
+    else b.addEventListener('click',fn);ctl.appendChild(b)})};
+  const mat=Object.keys(R.m).map(k=>ITEMS[k].n+'×'+R.m[k]).join('、');
+  const fin=()=>({s1:st.qs.length?st.qs.reduce((a,b)=>a+b,0)/N:0,s3:st.s3,liq:st.liq,ins:st.ins,aborted:false});
+  function toIntro(){st.stage='intro';
+    msg.innerHTML='<b>'+rName(R)+'</b>　用料：'+mat+'<br>共 <b>'+N+'</b> 錘。按住「入爐」把鐵燒熱，鬆手即出爐漸冷；鐵色燒到<b>橙黃</b>時按「下錘」。<span style="color:var(--ink3)"><br>電腦：↑／W 入爐，空白鍵／Enter 下錘。聽錘聲：悶＝太熱，清亮＝正好，尖脆＝太冷。</span>';
+    setCtl([['生火開錘',()=>toStrike()]])}
+  function toStrike(){st.stage='strike';st.h=18;st.bi=0;st.bt=0;st.qs=[];st.cd=0;st.heat=0;
+    setCtl([['入爐 ▲',null,v=>{st.heat=v}],['下錘 ◆',()=>onAct()]]);strikeMsg()}
+  function strikeMsg(){msg.innerHTML='第 '+(st.bi+1)+'／'+N+' 錘。<span style="color:var(--ink3)">'+(st.fb||'燒到橙黃，落錘。')+'</span>'}
+  function toQuench(){
+    st.stage='quench';st.heat=0;
+    msg.innerHTML='火候已畢，入水淬鋒。選一種淬火液：<br><span style="color:var(--ink3)">'+QLIQ.map(q=>q.n+'：'+q.d).join('<br>')+'</span>';
+    const lv=fgLv(),opts=[];
+    for(const q of QLIQ){
+      if(q.wpn&&!isW)continue;
+      if(q.k==='water'){opts.push([q.n,()=>pickLiq(null)]);continue}
+      if(lv<q.lv){opts.push([q.n+'（鍛造'+q.lv+'級）',null,null,true]);continue}
+      let ids=q.items?q.items.filter(i=>cnt(i)>0):q.med?Object.keys(G.p.inv).filter(i=>ITEMS[i]&&ITEMS[i].t==='med'&&!ITEMS[i].qv&&!QLIQ[1].items.includes(i)&&cnt(i)>0).slice(0,6):[];
+      if(!ids.length){opts.push([q.n+'（無材料）',null,null,true]);continue}
+      for(const id of ids)opts.push([(ITEMS[id].n===q.n?q.n:q.n+'·'+ITEMS[id].n)+'×'+cnt(id),()=>pickLiq({k:q.k,id})])}
+    setCtl(opts)}
+  function pickLiq(l){if(l)delItem(l.id,1);st.liq=l;sfx('quench');toGrind()}
+  function toGrind(){
+    st.stage='grind';st.tmr=0;st.taps=[];st.g={sum:0,pen:0};
+    st.beats=[];const lead=3;for(let i=0;i<NB;i++)st.beats.push((lead+i)*iv);st.lead=lead;st.nxt=0;st.pulse=[];
+    msg.innerHTML='磨鋒：先聽三聲起拍，之後每一聲都按「磨」，要踩在拍子上。圈子縮到刃上那一點時就是拍點。';
+    setCtl([['磨 ◇',()=>onAct()]])}
+  function endGrind(){
+    let sum=0;for(let i=0;i<NB;i++){const b=st.beats[i],t=st.taps.filter(x=>Math.abs(x-b)<=.3).sort((a,z)=>Math.abs(a-b)-Math.abs(z-b));
+      /* 每拍只認離拍點最近的一下；離拍點不遠的重複點不罰 */
+      if(t.length){const d=Math.abs(t[0]-b);sum+=d<=.07?1:d<=.15?.65:d<=.3?.3:0}}
+    const stray=st.taps.filter(x=>!st.beats.some(b=>Math.abs(x-b)<=.3)).length;
+    st.s3=Math.max(0,sum/NB-.06*stray);
+    toInscribe()}
+  function toInscribe(){
+    st.stage='inscribe';
+    msg.innerHTML='磨成了：<b>'+Math.round(st.s3*100)+'%</b>。要在鋒脊上鐫刻銘文嗎？（至多六字，可不刻。字義不同，鐫出的氣韻也不同。）<br><input id="fg-in" maxlength="6" placeholder="例如：驚雷、守拙、疾風" style="margin-top:6px;padding:8px;font-size:16px;width:12em;border:1.5px solid var(--ink);background:transparent;color:inherit">';
+    setCtl([['鐫刻',()=>{st.ins=($('fg-in').value||'').trim().slice(0,6);finish(fin())}],['不刻',()=>{st.ins='';finish(fin())}]]);
+    setTimeout(()=>{const e=$('fg-in');if(e)e.focus()},50)}
+  function abort(){
+    if(st.stage==='intro'){finish({aborted:true});return}
+    if(st.stage==='inscribe'){st.ins='';finish(fin());return}
+    /* 中途撒手：視同這一爐廢了 */
+    finish({s1:0,s3:0,liq:st.liq,ins:'',aborted:false,quit:true})}
+  function strike(){
+    if(st.stage!=='strike'||st.cd>0)return;
+    const r=fgBlowQ(st.h,half);st.qs.push(r.q);st.lastQ=r;st.fb=r.t;st.fbT=1.1;st.swing=.35;
+    sfx('hamr',{k:r.k});const n=r.q>=.7?14:r.q>0?6:3;
+    for(let i=0;i<n;i++)st.spark.push({x:290+rnd()*20,y:236,vx:(rnd()-.5)*220,vy:-60-rnd()*160,l:0,m:.35+rnd()*.35,c:fireCss(Math.max(60,st.h+10))});
+    st.h=Math.max(0,st.h-9);st.bi++;st.bt=0;st.cd=.35;
+    if(st.bi>=N){setTimeout(()=>{if(!st.done&&st.stage==='strike_end')toQuench()},700);st.stage='strike_end'}else strikeMsg()}
+  function onAct(){
+    if(st.stage==='intro')toStrike();
+    else if(st.stage==='strike')strike();
+    else if(st.stage==='grind'&&st.tmr>=0){st.taps.push(st.tmr);sfx('grind');st.sw=.2}}
+  $('fg-x').addEventListener('click',abort);
+  cvs.addEventListener('pointerdown',()=>{if(st.stage==='strike')strike();else if(st.stage==='grind')onAct()});
+  const kd=e=>{if(e.repeat)return;if(st.stage==='strike'||st.stage==='strike_end'){if(e.code==='ArrowUp'||e.code==='KeyW')st.heat=1}};
+  const ku=e=>{if(e.code==='ArrowUp'||e.code==='KeyW')st.heat=0};
+  addEventListener('keydown',kd);addEventListener('keyup',ku);
+  /* ---- 主迴圈 ---- */
+  function frame(now){
+    raf=requestAnimationFrame(frame);if(st.done)return;
+    let dt=Math.min(.05,(now-last)/1000)*(FGG.ts||1);last=now;
+    const sub=Math.max(1,Math.ceil(dt/.02));
+    for(let i=0;i<sub;i++){const d=dt/sub;
+      if(st.stage==='strike'||st.stage==='strike_end'){
+        if(FGG.auto&&st.stage==='strike')FGG.auto(st);
+        st.h=Math.max(0,Math.min(100,st.h+(st.heat?36:-16)*d));
+        if(st.stage==='strike'){st.bt+=d;st.cd=Math.max(0,st.cd-d);
+          if(st.h>=100&&st.heat){st.bt+=d} /* 久燒不出爐，等同白耗時間 */
+          if(st.bt>9){st.qs.push(0);st.fb='耽擱太久，這一錘落了空。';st.bi++;st.bt=0;st.h=Math.max(0,st.h-20);if(st.bi>=N){st.stage='strike_end';setTimeout(()=>{if(!st.done)toQuench()},500)}else strikeMsg()}}
+      }else if(st.stage==='grind'){
+        const t0=st.tmr;st.tmr+=d;
+        for(let k=0;k<st.lead+NB;k++){const bt=k*iv;if(t0<bt&&st.tmr>=bt){sfx('beat',{lead:k<st.lead});st.pulse.push({t:bt})}}
+        if(FGG.auto&&FGG.auto.grind)FGG.auto.grind(st,t0);
+        if(st.tmr>(st.lead+NB)*iv+.45)endGrind();
+      }
+    }
+    st.fbT=Math.max(0,st.fbT-dt);st.sw=Math.max(0,st.sw-dt);st.swing=Math.max(0,st.swing-dt);
+    st.spark=st.spark.filter(s=>(s.l+=dt)<s.m);st.spark.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=520*dt});
+    draw();
+  }
+  function bar(x,y,w,h,hot){const r=fireCss(hot);c.fillStyle=r;c.fillRect(x,y,w,h);c.strokeStyle='#1d1a16';c.lineWidth=2;c.strokeRect(x,y,w,h);c.fillStyle='rgba(255,255,255,.18)';c.fillRect(x,y+2,w,3)}
+  function draw(){
+    const h=st.h;c.clearRect(0,0,W,H);
+    const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a221a');g.addColorStop(1,'#15110d');c.fillStyle=g;c.fillRect(0,0,W,H);
+    /* 爐火（左） */
+    const hot=st.heat&&(st.stage==='strike'||st.stage==='strike_end');
+    c.fillStyle='#3a2f26';c.fillRect(36,200,110,110);c.strokeStyle='#1d1a16';c.lineWidth=2;c.strokeRect(36,200,110,110);
+    for(let k=0;k<5;k++){const x=52+k*20,hh=(hot?58:34)+Math.sin(performance.now()/110+k*1.9)*8;c.fillStyle=fireCss(hot?80:55,.95);c.beginPath();c.moveTo(x-9,260);c.quadraticCurveTo(x-4,260-hh*.6,x+Math.sin(performance.now()/160+k)*3,260-hh);c.quadraticCurveTo(x+6,260-hh*.5,x+9,260);c.closePath();c.fill()}
+    c.fillStyle='#e8dfc8';c.font='13px '+FONT_B;c.textAlign='center';c.fillText('爐',91,330);
+    /* 鐵砧（等級顏色） */
+    const col=(typeof HFC!=='undefined'?HFC[Math.max(1,ft|0)]:'#6a6a70');
+    c.fillStyle='#4a3a2a';c.fillRect(250,282,100,46);c.strokeRect(250,282,100,46);
+    c.fillStyle=col;c.beginPath();c.moveTo(220,250);c.lineTo(380,250);c.lineTo(366,276);c.lineTo(334,284);c.lineTo(334,300);c.lineTo(366,300);c.lineTo(366,312);c.lineTo(234,312);c.lineTo(234,300);c.lineTo(266,300);c.lineTo(266,284);c.lineTo(234,276);c.closePath();c.fill();c.stroke();
+    c.fillStyle='rgba(255,255,255,.16)';c.fillRect(226,252,150,4);
+    /* 鐵胚：顏色＝熱度 */
+    if(st.stage==='strike'||st.stage==='strike_end'||st.stage==='grind'||st.stage==='quench'){
+      const hh=st.stage==='strike'||st.stage==='strike_end'?h:st.stage==='quench'?30:10;
+      const sq=st.stage==='strike'?Math.min(1,st.bi/N):1;
+      bar(236,232-(st.swing>0?0:0),128,18-sq*4,hh);
+      if(hh>40){c.shadowColor=fireCss(hh);c.shadowBlur=hh*.3;c.fillStyle=fireCss(hh,.35);c.fillRect(236,232,128,18);c.shadowBlur=0}
+    }
+    /* 錘 */
+    if(st.stage==='strike'||st.stage==='strike_end'){const a=st.swing>0?(1-st.swing/.35)*1.2:-.9;c.save();c.translate(300,236);c.rotate(a-1.4);c.fillStyle='#6a5a46';c.fillRect(0,-3,86,6);c.fillStyle='#3a3a40';c.fillRect(70,-14,26,28);c.strokeRect(70,-14,26,28);c.restore()}
+    for(const s of st.spark){c.fillStyle=s.c;c.globalAlpha=1-s.l/s.m;c.fillRect(s.x,s.y,3,3)}c.globalAlpha=1;
+    /* 溫度計＋橙黃標記 */
+    if(st.stage==='strike'||st.stage==='strike_end'){
+      const gx=520,gy0=50,gy1=310,gw=28,gg=c.createLinearGradient(0,gy1,0,gy0);FIRE_STOPS.forEach(([v,rgb])=>gg.addColorStop(v/100,'rgb('+rgb.join(',')+')'));
+      c.fillStyle=gg;c.fillRect(gx,gy0,gw,gy1-gy0);c.strokeStyle='#e8dfc8';c.lineWidth=1.5;c.strokeRect(gx,gy0,gw,gy1-gy0);
+      const Y=v=>gy1-(gy1-gy0)*v/100,y0=Y(FG_CENTER+half),y1=Y(FG_CENTER-half);
+      c.fillStyle='rgba(255,255,255,.22)';c.fillRect(gx-6,y0,gw+12,y1-y0);c.strokeStyle='#fff6c8';c.lineWidth=2;c.strokeRect(gx-6,y0,gw+12,y1-y0);
+      c.fillStyle='#fff6c8';c.font='14px '+FONT_B;c.textAlign='left';c.fillText('宜錘',gx+gw+12,Y(FG_CENTER)+5);
+      c.fillStyle=fireCss(h);c.strokeStyle='#1d1a16';c.beginPath();c.moveTo(gx-4,Y(h));c.lineTo(gx-20,Y(h)-9);c.lineTo(gx-20,Y(h)+9);c.closePath();c.fill();c.stroke();
+    }
+    /* 磨鋒：刃與拍點圈 */
+    if(st.stage==='grind'){
+      c.fillStyle='#c9ccd2';c.beginPath();c.moveTo(150,214);c.lineTo(500,214);c.lineTo(520,232);c.lineTo(150,232);c.closePath();c.fill();c.strokeStyle='#1d1a16';c.lineWidth=2;c.stroke();
+      c.fillStyle='rgba(255,255,255,.55)';c.fillRect(160,218,340,3);
+      c.strokeStyle='#d9a62b';c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();c.arc(430,223,22,0,6.3);c.stroke();c.setLineDash([]);
+      /* 與拍子同步的收縮圈：每個拍點 iv 秒前出現、到拍點時縮到 22 */
+      const tm=st.tmr;
+      for(let k=0;k<st.lead+NB;k++){const bt=k*iv,dtb=bt-tm;if(dtb<-.2||dtb>iv*1.05)continue;
+        const r=dtb>=0?22+(dtb/iv)*70:22+(-dtb/.2)*20,al=dtb>=0?1-dtb/iv*.5:1+dtb/.2;
+        c.strokeStyle=k<st.lead?'rgba(232,223,200,'+al.toFixed(2)+')':'rgba(255,236,170,'+al.toFixed(2)+')';c.lineWidth=k<st.lead?2:3;c.beginPath();c.arc(430,223,r,0,6.3);c.stroke()}
+      /* 磨石與火星 */
+      const sx=st.sw>0?300+Math.sin(st.sw*40)*30:300;c.fillStyle='#8a8478';c.fillRect(sx-24,196,48,22);c.strokeRect(sx-24,196,48,22);
+      if(st.sw>0)for(let i=0;i<3;i++){c.fillStyle='#ffe9a0';c.fillRect(sx+rnd()*40-20,214+rnd()*6,2,2)}
+      c.fillStyle='#e8dfc8';c.font='16px '+FONT_T;c.textAlign='left';c.fillText(st.tmr<st.lead*iv?'起拍…':'磨！',20,30);
+    }
+    /* 標題與進度 */
+    c.textAlign='left';c.fillStyle='#e8dfc8';c.font='18px '+FONT_T;
+    if(st.stage==='strike'||st.stage==='strike_end'){c.fillText('第 '+Math.min(N,st.bi+1)+' 錘／共 '+N+' 錘',20,28);
+      c.fillStyle='rgba(232,223,200,.2)';c.fillRect(20,38,200,6);c.fillStyle='#d9a62b';c.fillRect(20,38,200*Math.min(1,st.bi/N),6);
+      if(st.fbT>0){c.fillStyle=st.lastQ&&st.lastQ.q>=.7?'#ffe9a0':'#e8a090';c.font='22px '+FONT_T;c.globalAlpha=Math.min(1,st.fbT*2);c.fillText(st.lastQ?st.lastQ.t:'',20,80);c.globalAlpha=1}}
+    else if(st.stage==='quench')c.fillText('淬火',20,28);
+    else if(st.stage==='inscribe')c.fillText('銘文',20,28);
+    else if(st.stage==='intro')c.fillText(rName(R),20,28);
+  }
+  toIntro();raf=requestAnimationFrame(frame);
+})}
+
+/* ===== 1.12.2 鍛造（二）：自訂成品登記、評等、銘文、流程 =====
+   親手鍛出的兵甲若帶有品質、淬火效果或銘文，就成為「自訂物品」：定義記在 G.flags.cust（id 形如 cz1），
+   載入存檔時由 custLoad 依定義重新登記到 ITEMS。完全不更動存檔格式與 SAVEKEY；舊存檔沒有 cust，行為與先前相同。
+   相同定義的成品共用同一個 id（會疊在一起）。 */
+const FGQ={n:{n:'',m:1,pm:1},a:{n:'上',m:1.12,pm:1.3},b:{n:'極',m:1.25,pm:1.8}};
+const FG_GRADE_N={x:'鍛廢',n:'成器',a:'上品',b:'極品'};
+function custBuild(id,df){
+  /* 自創品（df.z：alc／wpn／arm）：沒有母本，數值已在煉製時算定；其餘（df.b）則以既有物品為母本 */
+  const free=!!df.z,base=free?Object.assign({n:df.n,t:df.z==='alc'?'med':df.z,p:df.p|0,d:df.d||''},df.s||{}):ITEMS[df.b];if(!base)return null;
+  const q=free?{n:(FGQ[df.g]||FGQ.n).n,m:1,pm:1}:(FGQ[df.g]||FGQ.n),a=df.a||{},f=df.f||{},it=Object.assign({},base);
+  for(const k of ['atk','df','hp'])if(base[k])it[k]=Math.round(base[k]*q.m*(df.w&&k==='atk'?.85:1));
+  for(const k of ['atk','df','hp','spd'])if(a[k])it[k]=(it[k]||0)+a[k];
+  for(const k of ['crit','cd','drain','psn'])if(f[k]||base[k])it[k]=+((base[k]||0)+(f[k]||0)).toFixed(3);
+  it.p=Math.round(base.p*q.pm*(1+(df.i?.1:0)));
+  it.n=base.n+(df.i?'〈'+df.i+'〉':'')+(q.n?'·'+q.n:'');
+  const fx=[it.crit?'暴擊率 +'+Math.round(it.crit*100)+'%':'',it.cd?'暴擊傷害 +'+Math.round(it.cd*100)+'%':'',it.drain?'出手吸血 '+Math.round(it.drain*100)+'%':'',it.psn?'附毒傷 '+Math.round(it.psn*100)+'%':''].filter(Boolean).join('、');
+  it.d=base.d.replace(/【.*?】/,'')+(df.g==='a'?'（上品）':df.g==='b'?'（極品）':'')+(df.i?'　鋒脊鐫有「'+df.i+'」二字。':'')+(df.l?'　以'+({wine:'烈酒',herb:'藥汁',venom:'毒汁'}[df.l]||'')+'淬火。':'')+(df.w?'　質地稍脆。':'')+(fx?'【'+fx+'】':'');
+  it.cz=1;ITEMS[id]=it;return it;
+}
+function custLoad(flags){
+  for(const k of Object.keys(ITEMS))if(/^cz\d+$/.test(k))delete ITEMS[k];
+  const c=flags&&flags.cust;if(!c||typeof c!=='object')return;
+  for(const id of Object.keys(c))if(/^cz\d+$/.test(id))custBuild(id,c[id]);
+}
+function custMake(df){
+  const c=G.flags.cust=G.flags.cust||{},key=JSON.stringify(df);
+  for(const id in c)if(JSON.stringify(c[id])===key){if(!ITEMS[id])custBuild(id,c[id]);return id}
+  const n=(G.flags.cust_n|0)+1;G.flags.cust_n=n;const id='cz'+n;c[id]=df;custBuild(id,df);return id;
+}
+/* 銘文：依字義給一點小加成，數量受鍛造等級所限 */
+const INS_K=[
+  ['atk',/[鋒利斬破殺刃劍刀烈猛霸]/,'wpn'],['df',/[守堅固盾磐厚護拙]/,'arm'],
+  ['hp',/[血命生春仁壽福安]/,'any'],['spd',/[疾風快輕影燕飛]/,'any'],
+  ['crit',/[雷電驚霆閃霜]/,'wpn'],['drain',/[飲噬魂魄]/,'wpn']];
+function insBonus(ins,isW){
+  const cap=Math.min(2,1+Math.floor(fgLv()/4)),a={},f={},tx=[];let used=0;
+  for(const [k,re,who] of INS_K){
+    if(used>=cap)break;if(who==='wpn'&&!isW||who==='arm'&&isW)continue;
+    const m=(ins.match(new RegExp(re.source,'g'))||[]).length;if(!m)continue;used++;
+    const n=Math.min(m,2);
+    if(k==='atk'||k==='df'){a[k]=n;tx.push((k==='atk'?'攻擊':'防禦')+' +'+n)}
+    else if(k==='hp'){a.hp=3*n;tx.push('氣血 +'+3*n)}
+    else if(k==='spd'){a.spd=1;tx.push('身法 +1')}
+    else if(k==='crit'){f.crit=.01*n;tx.push('暴擊率 +'+n+'%')}
+    else if(k==='drain'){f.drain=.01*n;tx.push('出手吸血 '+n+'%')}
+  }
+  return{a,f,tx};
+}
+/* 淬火效果（依這一爐的下錘成績 s1 調整強弱） */
+function liqEffect(liq,isW,s1){
+  const a={},f={},tx=[];
+  if(!liq)return{a,f,tx};
+  if(liq.k==='wine'){if(isW){f.crit=+(.02+.03*s1).toFixed(3);tx.push('暴擊率 +'+Math.round(f.crit*100)+'%')}else{a.spd=s1>=.85?2:1;tx.push('身法 +'+a.spd)}}
+  else if(liq.k==='herb'){if(isW){f.drain=+(.02+.03*s1).toFixed(3);tx.push('出手吸血 '+Math.round(f.drain*100)+'%')}else{a.hp=Math.round(4+8*s1);tx.push('氣血 +'+a.hp)}}
+  else if(liq.k==='venom'){f.psn=+(.1+.12*s1).toFixed(3);tx.push('附毒傷 '+Math.round(f.psn*100)+'%')}
+  return{a,f,tx};
+}
+const FGL=['x','n','a','b'];
+function fgGrade(R,s1,s3,o){
+  const Q=.5*s1+.3*s3+Math.min(.15,.03*Math.max(0,fgLv()-(R.lv|0)))+.02*(o.ft|0);
+  let g=(Q<.3||s1<.25)?'x':Q<.6?'n':Q<.82?'a':'b';
+  return{Q,g};
+}
+function fgCheck(out){
+  const R=FG_R[out];if(!R)return{r:'none'};
+  if(!fgKnown(out))return{r:'unk',R};
+  if(fgLv()<R.lv)return{r:'lock',R};
+  if(R.ft>FG_CTX.ft)return{r:'furn',R};
+  const lack=Object.keys(R.m).filter(k=>cnt(k)<R.m[k]);if(lack.length)return{r:'mat',R,lack};
+  return null;
+}
+/* 依評等落帳 */
+function fgApply(R,res,o){
+  const isW=rType(R)==='wpn',gd=fgGrade(R,res.s1,res.s3,o);let g=gd.g,notes=[];
+  /* 淬火風險 */
+  if(g!=='x'&&res.liq){
+    if(res.liq.k==='wine'&&res.s1<.6&&(o.rf||Math.random)()<.25){g=FGL[FGL.indexOf(g)-1];notes.push('烈酒激得太猛，鋒身裂出一道細紋，品質折了一等。')}
+  }
+  if(g==='x'){
+    for(const k in R.m)delItem(k,Math.floor(R.m[k]/2));
+    return{ok:false,g,ups:fgGain(R.lv|0,false),notes,Q:gd.Q};
+  }
+  for(const k in R.m)delItem(k,R.m[k]);
+  const df={b:R.out,g};let w=false;
+  if(res.liq&&res.liq.k==='venom'&&(o.rf||Math.random)()<.35){df.w=1;w=true;notes.push('毒汁滲入鐵質，刃身略脆（攻擊略減）。')}
+  const lq=liqEffect(res.liq,isW,res.s1);
+  const ib=res.ins?insBonus(res.ins,isW):{a:{},f:{},tx:[]};
+  const a={},f={};
+  for(const k in lq.a)a[k]=(a[k]||0)+lq.a[k];for(const k in ib.a)a[k]=(a[k]||0)+ib.a[k];
+  for(const k in lq.f)f[k]=+((f[k]||0)+lq.f[k]).toFixed(3);for(const k in ib.f)f[k]=+((f[k]||0)+ib.f[k]).toFixed(3);
+  if(Object.keys(a).length)df.a=a;if(Object.keys(f).length)df.f=f;
+  if(res.liq)df.l=res.liq.k;if(res.ins)df.i=res.ins;
+  const plain=g==='n'&&!df.a&&!df.f&&!df.l&&!df.i&&!df.w;
+  const id=plain?R.out:custMake(df);addItem(id);
+  if(lq.tx.length)notes.push('淬火之效：'+lq.tx.join('、'));
+  if(res.ins)notes.push(ib.tx.length?'銘文「'+res.ins+'」氣韻相合：'+ib.tx.join('、'):'銘文「'+res.ins+'」只作留念，無甚氣韻。');
+  return{ok:true,g,id,ups:fgGain((R.lv|0)+(g==='b'?1:0),true),notes,Q:gd.Q};
+}
+/* ---- 流程：自宅鍛造台改為可親手鍛造；店舖鍛造維持原樣 ---- */
+async function doForge(out){
+  if(!FG_CTX.home)return doForgeOld(out);
+  const R=FG_R[out],chk=fgCheck(out);
+  if(chk){hud();await say('',fgMsg(chk,out));return}
+  const i=await ask('鍛造台','「'+ITEMS[out].n+'」　'+fgMat(R)+'\n親手鍛造：看鐵色下錘、擇液淬火、打拍子磨鋒，可鍛出上品、極品，還能鐫銘文；\n交給學徒：照舊，成敗看運氣，品質平平。',['親手鍛造','交給學徒','再想想']);
+  if(i===1)return doForgeOld(out);
+  if(i!==0)return;
+  const r=await fgPlay(R,FG_CTX.ft);
+  if(r.aborted)return;
+  const ap=fgApply(R,r,{ft:FG_CTX.ft});
+  let m;
+  if(ap.ok){sfx('forge');m='錘落火星，水汽騰起——鍛成「'+ITEMS[ap.id].n+'」。'+(ap.g==='b'?'\n通體寒光流轉，是難得的極品！':ap.g==='a'?'\n成色頗佳，是件上品。':'')}
+  else{sfx('brewfail');m='鍛出的東西裂了、歪了，這一爐廢了。材料退回一半（單件者未損）。'}
+  if(ap.notes.length)m+='\n'+ap.notes.join('\n');
+  if(ap.ups&&ap.ups.length){const nl=ap.ups[ap.ups.length-1];m+='\n手藝精進，晉至鍛造 '+nl+' 級〈'+FG_TITLE[nl]+'〉！';setTimeout(()=>sfx('levelup'),650)}
+  hud();await say('',m);
+}
+
+/* ===== 1.12.3 自由創作：自己取名、系統依材料判定效果（受等級與爐台所限）=====
+   煉丹：全是藥材（可摻酒、茶）→ 依藥性算出氣血／內力，丹道與丹爐決定上限；摻了雜物或藥性不成 → 藥渣。
+   鍛造：全是鍛材（鐵、皮、絲、銀、玉、珠…）且含精鐵或隕鐵 → 依材料算出攻／防，鍛造等級與鍛台決定上限；否則廢鐵。
+   湊對既有配方仍是「發現配方」，與先前相同。成功的自創配方記進「自創配方簿」，下回可一鍵投料。
+   自創成品存於 G.flags.cust（見 p25g），不改存檔格式。 */
+/* 藥性表：[氣血, 內力, 階]。階高於「丹道＋1」者，藥力駕馭不住，只發揮一半。 */
+const ALC_POT={danggui:[18,0,1],huangqi:[10,10,1],fuling:[6,14,1],tea:[0,6,1],sanqi:[30,0,2],lingzhi:[20,30,3],heshouwu:[35,25,3],xuelian:[60,40,4],ginseng:[60,50,4],cordyceps:[45,45,4]};
+const ALC_CARRIER=['jiu','dukang','grape','kumis']; /* 酒：藥力外達，略增藥效，本身不入藥 */
+/* 鍛材表：[攻, 防, 氣血, 階]（攻防依所鍛為兵刃或甲冑而取用）；玉添暴擊、珠添吸血、絲添身法 */
+const FG_POT={jingtie:[3,1.5,0,1],yuntie:[9,4,0,4],langpi:[.5,1.5,3,1],fur:[.5,2,5,2],silk:[0,2.5,3,2],silver:[2,1.5,0,2],jade:[2,1,4,3],pearl:[2,1,0,3]};
+function askName(title,hint,pre){return new Promise(resolve=>{
+  const root=document.createElement('div');root.className='modal';root.id='askname';
+  root.innerHTML='<div class="panel" style="width:min(460px,100%)"><div class="tabs"><h3 style="margin:0">'+title+'</h3></div><div class="mbody" style="padding:12px"><div style="margin-bottom:10px;line-height:1.6">'+hint+'</div><input id="an-in" maxlength="6" value="'+(pre||'').replace(/"/g,'')+'" placeholder="至多六字" style="padding:8px;font-size:17px;width:100%;box-sizing:border-box;border:1.5px solid var(--ink);background:transparent;color:inherit"><div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><button class="btn" id="an-ok">定名</button><button class="btn" id="an-no">算了</button></div></div></div>';
+  $('app').appendChild(root);
+  let done=false;const hnd={act:()=>{},esc:()=>end(null)};uiPush(hnd);
+  const end=v=>{if(done)return;done=true;uiPop(hnd);root.remove();resolve(v)};
+  $('an-ok').onclick=()=>{const v=($('an-in').value||'').trim().replace(/[<>&"]/g,'').slice(0,6);end(v||null)};
+  $('an-no').onclick=()=>end(null);
+  $('an-in').addEventListener('keydown',e=>{if(e.key==='Enter'){e.stopPropagation();$('an-ok').click()}});
+  setTimeout(()=>{const e=$('an-in');if(e){e.focus();e.select()}},50);
+})}
+/* 同一味材料越放越不值錢：第 n 份只算 r^(n-1) */
+const dim=(n,r)=>(1-Math.pow(r,n))/(1-r);
+const sumN=sel=>Object.values(sel).reduce((a,b)=>a+b,0);
+/* ---------- 煉丹的判定 ---------- */
+const alcCap=()=>({hp:60+90*alcLv()+50*furnA(),mp:30+45*alcLv()+25*furnA()});
+function alcJudge(sel){
+  const ks=Object.keys(sel);let hp=0,mp=0,tier=1,kinds=0,carrier=0,over=[];
+  for(const k of ks){
+    if(ALC_CARRIER.includes(k)){carrier+=sel[k];continue}
+    const P=ALC_POT[k];if(!P)return{ok:false,why:'junk',bad:k};
+    const f=P[2]>alcLv()+1?.5:1;if(f<1)over.push(ITEMS[k].n);
+    hp+=P[0]*dim(sel[k],.88)*f;mp+=P[1]*dim(sel[k],.88)*f;tier=Math.max(tier,P[2]);kinds++}
+  if(kinds<1||(hp<=0&&mp<=0)||sumN(sel)<2)return{ok:false,why:'weak'};
+  const syn=1+.08*Math.min(5,kinds-1)+(carrier?.1:0),raw={hp:Math.round(hp*syn*.9),mp:Math.round(mp*syn*.9)};
+  const lv=Math.max(tier,Math.min(8,Math.round((raw.hp+raw.mp)/120)));
+  return{ok:true,raw,lv,tier,over,kinds};
+}
+const GMUL={n:.9,a:1,b:1.12};
+async function alcFree(nm,sel,pre){
+  const j=alcJudge(sel);
+  if(!j.ok){ /* 雜物混入或藥性太弱：藥渣 */
+    for(const k in sel)delItem(k,sel[k]);addItem('yaozha');
+    ALC_CTX.ft=furnA();const ups=alcGain(0,false);sfx('brewfail');hud();
+    await say('',j.why==='junk'?'爐中混進了不屬藥材的東西（'+ITEMS[j.bad].n+'），藥性相沖，盡數化為焦黑殘渣。\n得「藥渣」×1，聊勝於無的一點歷練。':'藥性太淡，湊不成氣候，一爐化為殘渣。\n得「藥渣」×1，聊勝於無的一點歷練。'+(ups.length?'\n丹道精進，晉至 '+ups[ups.length-1]+' 級！':''));return true}
+  const cap=alcCap();
+  const name=await askName('為新丹命名','藥性相合，似能煉成一味新丹。\n以你的丹道與丹爐，單枚氣血至多約 '+cap.hp+'、內力至多約 '+cap.mp+'。'+(j.over.length?'\n（'+j.over.join('、')+'的藥力超出你的駕馭，只能發揮一半。）':'')+'\n替它取個名字：',pre);
+  if(!name)return false;
+  const R={out:'@free',free:1,z:'alc',name,lv:j.lv,hk:name+Object.keys(sel).sort().join(),m:Object.assign({},sel)};
+  ALC_CTX.ft=furnA();
+  const r=await alcPlay(R,furnA());
+  if(r.aborted)return true; /* 起爐前罷手：材料未動 */
+  const gd=alcGrade(R,r.acc,r.s3,{ft:furnA(),yin:r.yin});let g=gd.g;if(g==='x'&&false)g='n';
+  if(g==='x'){
+    if(r.yin!=='ginseng')for(const k in sel)delItem(k,Math.floor(sel[k]/2));
+    const ups=alcGain(j.lv,false);sfx('brewfail');hud();
+    await say('','火候或收丹失當，這一爐廢了。'+(r.yin==='ginseng'?'幸得參引護住丹心，藥材未損。':'藥材退回一半（單枚者未損）。')+(ups.length?'\n丹道精進，晉至 '+ups[ups.length-1]+' 級！':''));return true}
+  for(const k in sel)delItem(k,sel[k]);
+  const m=GMUL[g],hp=Math.min(cap.hp,Math.round(j.raw.hp*m)),mp=Math.min(cap.mp,Math.round(j.raw.mp*m));
+  const capped=Math.round(j.raw.hp*m)>cap.hp||Math.round(j.raw.mp*m)>cap.mp;
+  const df={z:'alc',n:name,g:g==='n'?'n':g,p:Math.round(hp*.45+mp*.5)+10,s:{},d:'自創丹方所煉，藥力'+(hp?'補氣血 '+hp:'')+(hp&&mp?'、':'')+(mp?'補內力 '+mp:'')+'。'};
+  if(hp)df.s.hp=hp;if(mp)df.s.mp=mp;
+  const id=custMake(df);addItem(id);
+  fmixAdd('alc',name,sel);
+  const ups=alcGain(j.lv+(g==='b'?1:0),true);sfx('brew');hud();
+  await say('','丹成！得「'+ITEMS[id].n+'」。'+(g==='b'?'\n丹色紫潤，藥力十足，是極品。':g==='a'?'\n丹色圓潤，是上品。':'')+(capped?'\n藥力其實更盛，只是丹爐與你的丹道只容得下這麼多。':'')+'\n已記入「自創配方簿」。'+(ups.length?'\n丹道精進，晉至 '+ups[ups.length-1]+' 級〈'+ALC_TITLE[ups[ups.length-1]]+'〉！':''));
+  if(ups.length)setTimeout(()=>sfx('levelup'),400);
+  return true;
+}
+/* ---------- 鍛造的判定 ---------- */
+const fgCap=()=>({atk:Math.round(4+2.6*fgLv()+1.6*FG_CTX.ft),df:Math.round(2+1.3*fgLv()+1.1*FG_CTX.ft),hp:Math.round(8+6*fgLv()+3.5*FG_CTX.ft)});
+function fgJudge(sel,kind){
+  const ks=Object.keys(sel);let a=0,d=0,h=0,tier=1,jade=0,pearl=0,silk=0,over=[];
+  for(const k of ks){const P=FG_POT[k];if(!P)return{ok:false,why:'junk',bad:k};
+    const f=P[3]>fgLv()?.5:1;if(f<1)over.push(ITEMS[k].n);
+    const dm=dim(sel[k],.85)*f;a+=P[0]*dm;d+=P[1]*dm;h+=P[2]*dm;tier=Math.max(tier,P[3]);
+    if(k==='jade')jade+=sel[k];if(k==='pearl')pearl+=sel[k];if(k==='silk')silk+=sel[k]}
+  if(!(sel.jingtie||sel.yuntie)||sumN(sel)<2)return{ok:false,why:'weak'};
+  const raw=kind==='wpn'?{atk:Math.round(a*.9)}:{df:Math.round(d*.9),hp:Math.round(h*.9)};
+  const lv=Math.max(tier,Math.min(9,Math.round((kind==='wpn'?raw.atk/4:raw.df/2.2))));
+  const fx={};
+  if(fgLv()>=5){if(kind==='wpn'){if(jade)fx.crit=Math.min(.05,.01*jade);if(pearl)fx.drain=Math.min(.04,.01*pearl)}else if(silk)raw.spd=1}
+  return{ok:true,raw,lv,fx,over};
+}
+async function fgFree(nm,sel,pre){
+  /* 先看是不是雜物 */
+  const bad=Object.keys(sel).find(k=>!FG_POT[k]);
+  if(bad||!(sel.jingtie||sel.yuntie)||sumN(sel)<2){
+    for(const k in sel)delItem(k,sel[k]);addItem('feitie');
+    const ups=fgGain(0,false);sfx('brewfail');hud();
+    await say('','一通亂鍛，'+(bad?'投進爐裡的東西（'+ITEMS[bad].n+'）本不是鍛材，':'缺了作骨的精鐵或隕鐵，')+'盡數燒成焦黑鐵疙瘩。\n得「廢鐵」×1，只長了一點點手藝。'+(ups.length?'\n手藝精進，晉至鍛造 '+ups[ups.length-1]+' 級！':''));return true}
+  const ki=await ask(nm,'材料入爐，鍛成兵刃還是甲冑？',['兵刃','甲冑','再想想']);
+  if(ki!==0&&ki!==1)return false;
+  const kind=ki===0?'wpn':'arm',j=fgJudge(sel,kind),cap=fgCap();
+  const name=await askName('為新器命名','材料配伍已定，可鍛一件新'+(kind==='wpn'?'兵刃':'甲冑')+'。\n以你的鍛造等級與鍛台，'+(kind==='wpn'?'攻擊至多約 '+cap.atk:'防禦至多約 '+cap.df+'、氣血至多約 '+cap.hp)+'。'+(j.over.length?'\n（'+j.over.join('、')+'超出你的手藝，只能發揮一半。）':'')+'\n替它取個名字：',pre);
+  if(!name)return false;
+  const R={out:'@free',free:1,z:kind,name,lv:Math.max(1,j.lv),hk:name+Object.keys(sel).sort().join(),m:Object.assign({},sel)};
+  const r=await fgPlay(R,FG_CTX.ft);
+  if(r.aborted)return true;
+  const gd=fgGrade(R,r.s1,r.s3,{ft:FG_CTX.ft});let g=gd.g,notes=[];
+  if(g!=='x'&&r.liq&&r.liq.k==='wine'&&r.s1<.6&&Math.random()<.25){g=FGL[FGL.indexOf(g)-1];notes.push('烈酒激得太猛，鋒身裂出一道細紋，品質折了一等。')}
+  if(g==='x'){
+    for(const k in sel)delItem(k,Math.floor(sel[k]/2));
+    const ups=fgGain(R.lv,false);sfx('brewfail');hud();
+    await say('','鍛出的東西裂了、歪了，這一爐廢了。材料退回一半（單件者未損）。'+(notes.length?'\n'+notes.join('\n'):'')+(ups.length?'\n手藝精進，晉至鍛造 '+ups[ups.length-1]+' 級！':''));return true}
+  for(const k in sel)delItem(k,sel[k]);
+  const m=GMUL[g],s={};let capped=false;
+  const put=(k,v,c)=>{if(!v)return;const x=Math.round(v*m);if(x>c)capped=true;s[k]=Math.max(1,Math.min(c,x))};
+  if(kind==='wpn')put('atk',j.raw.atk,cap.atk);else{put('df',j.raw.df,cap.df);put('hp',j.raw.hp,cap.hp);if(j.raw.spd)s.spd=1}
+  const df={z:kind,n:name,g,s,p:kind==='wpn'?Math.round((s.atk||1)*(s.atk||1)*3):Math.round((s.df||0)*(s.df||0)*5+(s.hp||0)*4),d:'自創鍛法所成，'+(kind==='wpn'?'一柄':'一副')+'獨一無二的器物。'};
+  const f={};for(const k in j.fx)f[k]=j.fx[k];
+  let w=false;if(r.liq&&r.liq.k==='venom'&&Math.random()<.35){df.w=1;w=true;notes.push('毒汁滲入鐵質，刃身略脆（攻擊略減）。')}
+  const lq=liqEffect(r.liq,kind==='wpn',r.s1),ib=r.ins?insBonus(r.ins,kind==='wpn'):{a:{},f:{},tx:[]};
+  const a={};
+  for(const k in lq.a)a[k]=(a[k]||0)+lq.a[k];for(const k in ib.a)a[k]=(a[k]||0)+ib.a[k];
+  for(const k in lq.f)f[k]=+((f[k]||0)+lq.f[k]).toFixed(3);for(const k in ib.f)f[k]=+((f[k]||0)+ib.f[k]).toFixed(3);
+  if(Object.keys(a).length)df.a=a;if(Object.keys(f).length)df.f=f;
+  if(r.liq)df.l=r.liq.k;if(r.ins)df.i=r.ins;
+  const id=custMake(df);addItem(id);fmixAdd('fg',name,sel);
+  if(lq.tx.length)notes.push('淬火之效：'+lq.tx.join('、'));
+  if(r.ins)notes.push(ib.tx.length?'銘文「'+r.ins+'」氣韻相合：'+ib.tx.join('、'):'銘文「'+r.ins+'」只作留念，無甚氣韻。');
+  if(Object.keys(j.fx).length)notes.push('材料自帶之效：'+[j.fx.crit?'暴擊率 +'+Math.round(j.fx.crit*100)+'%':'',j.fx.drain?'出手吸血 '+Math.round(j.fx.drain*100)+'%':''].filter(Boolean).join('、'));
+  const ups=fgGain(R.lv+(g==='b'?1:0),true);sfx('forge');hud();
+  await say('','錘落火星，水汽騰起——鍛成「'+ITEMS[id].n+'」。'+(g==='b'?'\n通體寒光流轉，是難得的極品！':g==='a'?'\n成色頗佳，是件上品。':'')+(capped?'\n材料本可成更強之器，只是你的手藝與鍛台容不下更多。':'')+(notes.length?'\n'+notes.join('\n'):'')+'\n已記入「自創配方簿」。'+(ups.length?'\n手藝精進，晉至鍛造 '+ups[ups.length-1]+' 級〈'+FG_TITLE[ups[ups.length-1]]+'〉！':''));
+  if(ups.length)setTimeout(()=>sfx('levelup'),400);
+  return true;
+}
+/* ---------- 自創配方簿 ---------- */
+function fmixAdd(t,name,sel){
+  const a=G.flags.fmix=Array.isArray(G.flags.fmix)?G.flags.fmix:[];
+  const key=JSON.stringify(Object.keys(sel).sort().map(k=>[k,sel[k]]));
+  const i=a.findIndex(x=>x.t===t&&JSON.stringify(Object.keys(x.m).sort().map(k=>[k,x.m[k]]))===key);
+  if(i>=0)a.splice(i,1);
+  a.unshift({t,n:name,m:Object.assign({},sel)});if(a.length>12)a.length=12;
+}
+async function fmixPick(nm,t,sel){
+  const a=(G.flags.fmix||[]).filter(x=>x.t===t);
+  if(!a.length){await say(nm,'配方簿上還是空白。自己摸索出一味新藥（器），就會記在這裡。');return}
+  const v=await askPage(nm,'翻開自創配方簿，照哪一條投料？',a.map(x=>({t:x.n+'　'+Object.keys(x.m).map(k=>ITEMS[k]?ITEMS[k].n+'×'+x.m[k]:'?').join('、'),v:x})));
+  if(!v)return;
+  const lack=Object.keys(v.m).filter(k=>!ITEMS[k]||cnt(k)<v.m[k]);
+  if(lack.length){await say(nm,'材料不足，尚缺：'+lack.map(k=>ITEMS[k]?ITEMS[k].n:k).join('、')+'。');return}
+  for(const k in sel)delete sel[k];for(const k in v.m)sel[k]=v.m[k];
+  return v.n;
+}
+/* ---------- 取代舊的自由投料流程 ---------- */
+async function homeFree(n){
+  const sel={};let pre='';
+  for(;;){
+    const ids=Object.keys(G.p.inv).filter(k=>potable(k)&&cnt(k)>(sel[k]||0));
+    const pot=Object.keys(sel).map(k=>ITEMS[k].n+'×'+sel[k]).join('、')||'（空）';
+    const items=ids.map(k=>({t:ITEMS[k].n+'（餘 '+(cnt(k)-(sel[k]||0))+'）',v:k}));
+    const v=await askPage(n.n,'爐中：'+pot+'\n投入哪一味？（至多 8 份；全是藥材才可能煉成新丹，湊成既有丹方則悟得丹方，雜物混入則成藥渣）',sumN(sel)>=8?[]:items,[{t:'起爐',v:'@go'},{t:'清空重來',v:'@clr'},{t:'自創配方簿',v:'@book'}]);
+    if(v===null)return;
+    if(v==='@clr'){for(const k in sel)delete sel[k];pre='';continue}
+    if(v==='@book'){const r=await fmixPick(n.name||n.n,'alc',sel);if(r)pre=r;continue}
+    if(v!=='@go'){sel[v]=(sel[v]||0)+1;continue}
+    if(!sumN(sel)){await say(n.n,'爐中空空，煉什麼？');continue}
+    const R=recipeOf(sel);
+    if(R){
+      if(alcLv()<R.lv||R.ft>furnA()){
+        await say('','藥性隱隱相合，似是一種丹方，卻覺'+(alcLv()<R.lv?'功力':'爐火')+'尚欠，不敢貿然起爐。\n（材料未動。）');return}
+      const first=!recipeKnown(R.out);learnRecipe(R.out);
+      if(first)toast('悟得丹方：「'+ITEMS[R.out].n+'」');
+      await doBrew(n,R.out);return}
+    ALC_CTX.ft=furnA();
+    const done=await alcFree(n.n,sel,pre);
+    if(done)return; /* 完成、丹廢或雜物成渣：本回結束 */
+    /* 取消命名：回到投料，材料未動 */
+  }
+}
+async function forgeFree(nm){
+  const sel={};let pre='';
+  for(;;){
+    const ids=Object.keys(G.p.inv).filter(k=>fgPotable(k)&&cnt(k)>(sel[k]||0));
+    const pot=Object.keys(sel).map(k=>ITEMS[k].n+'×'+sel[k]).join('、')||'（空）';
+    const v=await askPage(nm,'爐中：'+pot+'\n投入哪一味？（至多 24 份；全是鍛材且含精鐵／隕鐵才鍛得成，湊成既有配方則悟得鍛法，雜物混入則成廢鐵）',sumN(sel)>=24?[]:ids.map(k=>({t:ITEMS[k].n+'（餘 '+(cnt(k)-(sel[k]||0))+'）',v:k})),[{t:'起爐',v:'@go'},{t:'清空重來',v:'@clr'},{t:'自創配方簿',v:'@book'}]);
+    if(v===null)return;
+    if(v==='@clr'){for(const k in sel)delete sel[k];pre='';continue}
+    if(v==='@book'){const r=await fmixPick(nm,'fg',sel);if(r)pre=r;continue}
+    if(v!=='@go'){sel[v]=(sel[v]||0)+1;continue}
+    if(!sumN(sel)){await say(nm,'爐中空空，鍛什麼？');continue}
+    const R=fgRecipeOf(sel);
+    if(R){
+      if(fgLv()<R.lv||R.ft>FG_CTX.ft){await say('','材料似乎配對了，隱隱是一種鍛法，卻覺'+(fgLv()<R.lv?'手藝':'鍛台')+'尚欠，不敢貿然起錘。\n（材料未動。）');return}
+      const first=!fgKnown(R.out);fgLearn(R.out);if(first)toast('悟得鍛法：「'+ITEMS[R.out].n+'」');
+      await doForge(R.out);return}
+    const done=await fgFree(nm,sel,pre);
+    if(done)return;
+  }
+}
+
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
   resize();refreshTitle();
@@ -5155,6 +6126,4 @@ async function buyScrolls(nm,kind){
   requestAnimationFrame(loop);worldReady();
 })();
 </script>
-
-
 </body></html>

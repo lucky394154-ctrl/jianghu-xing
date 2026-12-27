@@ -394,6 +394,9 @@ function tabItem(){
   let h='<p class="hint">數字＝持有數量，空白或 0＝沒有。身上裝備中的武器、護甲在「基本」頁換。</p><div class="row" style="margin:0 0 4px"><button data-a="eit1">藥品、丹藥、藥材各 99</button><button data-a="eit2">武器、護甲、秘笈各補到 1</button></div>';
   for(const t of ITYPES){const L=itemsOf(t[0]);if(!L.length)continue;
     h+='<h3>'+t[1]+'</h3><div class="g">'+L.map(e=>edIn('inv:'+e[0],e[1],I[e[0]]||'',0,999999)).join('')+'</div>'}
+  /* 1.12 起的上品／極品變體與自創成品：不在固定名單裡，只列出玩家身上已有的，可調數量或清除 */
+  const C=(ED.d.flags&&ED.d.flags.cust)||{},ex=Object.keys(I).filter(k=>!NM.items[k]);
+  if(ex.length)h+='<h3>其他（品質變體、自創成品）</h3><div class="g">'+ex.map(k=>{const c=C[k],base=/^q[ab]_(.+)$/.exec(k),nm=c&&c.n?c.n:c&&c.b&&NM.items[c.b]?NM.items[c.b][0]+'（自鍛）':base&&NM.items[base[1]]?NM.items[base[1]][0]+(base[0].startsWith('qb')?'·極':'·上'):k;return edIn('inv:'+k,nm,I[k]||'',0,999999)}).join('')+'</div>';
   return h;
 }
 function tabQuest(){
