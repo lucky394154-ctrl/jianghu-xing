@@ -474,9 +474,9 @@ const ROADS=[
 /* 輿圖題字：[字,經,緯,字級,類] 類 r地域 m山 w水 */
 const LABELS=[
 ['西域',80.5,38.3,34,'r'],['吐蕃',87,33.5,34,'r'],['塞北',106,44.6,34,'r'],['關外',128,48,30,'r'],['河西',98.5,40.9,22,'r'],['關中',107.2,36.1,24,'r'],['中原',115.8,33.5,28,'r'],
-['燕趙',118,38.4,24,'r'],['荊楚',112.5,28.3,26,'r'],['江南',118,28.8,28,'r'],['巴蜀',106.5,28.8,26,'r'],['滇黔',104,23.4,26,'r'],['嶺南',111,21.8,24,'r'],
+['燕趙',118,38.4,24,'r'],['荊楚',111.0,30.1,26,'r'],['江南',118,28.8,28,'r'],['巴蜀',106.5,28.8,26,'r'],['滇黔',104,23.4,26,'r'],['嶺南',111,21.8,24,'r'],
 ['天山',84,43.9,18,'m'],['崑崙',86,36.9,18,'m'],['祁連',99,37.9,14,'m'],['秦嶺',106.2,33.3,14,'m'],['太行',113.7,38.7,14,'m'],['大興安嶺',122.2,51.2,14,'m'],
-['黃河',106.4,38.9,15,'w'],['長江',109.3,31.2,15,'w'],['洞庭',112.9,28.5,12,'w'],['太湖',120.8,30.6,12,'w'],['青海湖',100.2,37.6,12,'w'],['鄱陽',116.7,28.2,12,'w']
+['黃河',106.4,38.9,15,'w'],['長江',109.3,31.2,15,'w'],['洞庭',112.8,29.5,12,'w'],['太湖',120.8,30.6,12,'w'],['青海湖',100.2,37.6,12,'w'],['鄱陽',116.5,29.5,12,'w']
 ];
 const REGBOX=[
 ['guanwai',121,40,136,54],['guanwai',117,47,125,54],['xiyu',73,36,94,50],['hexi',94,37,104,41.5],['saibei',97,41.2,121,50],
@@ -1528,6 +1528,38 @@ function foeLevel(reg){return Math.max(1,Math.min(REG[reg].lv+ri(-1,1),G.p.lv+2)
 function bossWanted(){
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st==='active'&&q.kind==='kill'&&q.tg[0]==='b'&&q.tg[1]==='_'&&q.reg===LASTREG&&G.qs[id].n<q.cnt)return q}return null;
 }
+/* 野怪移動：發現→示警→追擊（繞水）→追久或跑遠就放棄走回原處。怪可越過官道，但不在官道上出現。 */
+const AGGRO={see:190,lose:300,max:9,sp:75,boss:80,alert:.45,rest:4};
+/* 直線被水擋住時，在附近格子找一條路，回傳下一步要走向的點 */
+function foeRoute(x0,y0,x1,y1){
+  const R=14,sx=Math.floor(x0/OWT),sy=Math.floor(y0/OWT),gx=Math.floor(x1/OWT),gy=Math.floor(y1/OWT),N=R*2+1,from=new Int16Array(N*N).fill(-1),q=[R*N+R];
+  from[R*N+R]=R*N+R;const goal=(gy-sy+R)*N+(gx-sx+R);if(Math.abs(gx-sx)>R||Math.abs(gy-sy)>R)return null;
+  for(let h=0;h<q.length;h++){const c=q[h];if(c===goal)break;const cx=c%N,cy=(c/N)|0;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+dx,ny=cy+dy,n=ny*N+nx;if(nx<0||ny<0||nx>=N||ny>=N||from[n]>=0)continue;
+      if(blocked((sx-R+nx+.5)*OWT,(sy-R+ny+.5)*OWT))continue;from[n]=c;q.push(n)}}
+  if(from[goal]<0)return null;const path=[];for(let c=goal;c!==R*N+R;c=from[c])path.push({x:(sx-R+c%N+.5)*OWT,y:(sy-R+((c/N)|0)+.5)*OWT});
+  for(let k=0;k<path.length;k++)if(walkLine(x0,y0,path[k].x,path[k].y))return path[k];
+  return path.length?path[path.length-1]:null;
+}
+function foeStop(w){w.chase=0;w.wp=null;w.mark=0;w.cool=AGGRO.rest;w.back=w.hx!=null?1:0}
+function wanderMove(w,dt,d,nearTown){
+  const p=G.p;if(w.hx==null){w.hx=w.x;w.hy=w.y}
+  w.cool=Math.max(0,(w.cool||0)-dt);w.mark=Math.max(0,(w.mark||0)-dt);
+  if(!w.chase&&d<AGGRO.see&&!nearTown&&!w.cool&&SAFE<=0){w.chase=1;w.ct=0;w.wp=null;w.rt=0;w.mark=.9;w.back=0}
+  let vx=0,vy=0;
+  if(w.chase){w.ct+=dt;
+    if(nearTown||d>AGGRO.lose||(!w.boss&&w.ct>AGGRO.max)){foeStop(w);return}
+    if(w.ct<AGGRO.alert){w.fl=p.x<w.x?-1:1;return} /* 先愣一下，讓玩家有機會走避 */
+    w.rt-=dt;if(w.rt<=0){w.rt=.35;w.wp=walkLine(w.x,w.y,p.x,p.y)?null:foeRoute(w.x,w.y,p.x,p.y)}
+    const t=w.wp||p,l=dist(w.x,w.y,t.x,t.y)||1,sp=(w.boss?AGGRO.boss:AGGRO.sp)*Math.max(.35,TSPD[owT(w.x,w.y)]||1);
+    if(w.wp&&l<4){w.rt=0;return}
+    vx=(t.x-w.x)/l*sp;vy=(t.y-w.y)/l*sp;
+  }else if(w.back){const l=dist(w.x,w.y,w.hx,w.hy);
+    if(l<6||!walkLine(w.x,w.y,w.hx,w.hy)){w.back=0;w.hx=w.x;w.hy=w.y}else{vx=(w.hx-w.x)/l*30;vy=(w.hy-w.y)/l*30}
+  }else{w.tm-=dt;if(w.tm<=0){w.tm=rnd(1.5,3.5);const a=rnd(0,6.28);w.vx=Math.cos(a)*20;w.vy=Math.sin(a)*20}vx=w.vx;vy=w.vy;w.hx=w.x;w.hy=w.y}
+  const nx=w.x+vx*dt,ny=w.y+vy*dt;if(!blocked(nx,w.y))w.x=nx;if(!blocked(w.x,ny))w.y=ny;
+  if(Math.abs(vx)>Math.abs(vy)*.35&&Math.abs(vx)>4)w.fl=vx>0?1:-1; /* 幾乎正上下時不翻身 */
+}
 function updateWander(dt){
   const p=G.p;SAFE=Math.max(0,SAFE-dt);SPAWNT-=dt;
   let nearTown=false;for(const id in LOCS){const m=locXY(id);if(dist(p.x,p.y,m.x,m.y)<80){nearTown=true;break}}
@@ -1536,18 +1568,16 @@ function updateWander(dt){
     if(!blocked(x,y)&&regionAtPx(x,y)===bq.reg){WANDER.push({x,y,foe:bq.tg,lv:bq.flv||REG[bq.reg].lv+2,boss:1,vx:0,vy:0,ph:rnd(0,6),tm:0});toast('遠處似有大敵氣息……');SPAWNT=4;break}}}
   if(!nearTown&&WANDER.filter(w=>!w.boss).length<wxFoeMax()&&SPAWNT<=0){
     const a=rnd(0,6.28),d=rnd(150,330),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d,t=owT(x,y);
-    if(t&&t!==5&&t!==7){const r=regionAtPx(x,y),f=REG[r].foes;if(f&&f.length){WANDER.push({x,y,foe:pick(f),lv:foeLevel(r)+wxFoeBonus(),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=wxSpawnT()}}}
+    if(t&&t!==5&&t!==7){const r=regionAtPx(x,y),f=REG[r].foes;if(f&&f.length){WANDER.push({x,y,foe:spawnPick(f),lv:foeLevel(r)+wxFoeBonus(),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=wxSpawnT()}}}
   for(let i=WANDER.length-1;i>=0;i--){const w=WANDER[i],d=dist(p.x,p.y,w.x,w.y);
     if(d>950&&!w.boss){WANDER.splice(i,1);continue}
-    w.tm-=dt;if(w.tm<=0){w.tm=rnd(1.5,3.5);const a=rnd(0,6.28);w.vx=Math.cos(a)*20;w.vy=Math.sin(a)*20}
-    let vx=w.vx,vy=w.vy;if(d<190&&!nearTown){vx=(p.x-w.x)/d*(w.boss?54:46);vy=(p.y-w.y)/d*(w.boss?54:46)}
-    const nx=w.x+vx*dt,ny=w.y+vy*dt;if(!blocked(nx,w.y)&&owT(nx,w.y)!==7)w.x=nx;if(!blocked(w.x,ny)&&owT(w.x,ny)!==7)w.y=ny;if(vx)w.fl=vx>0?1:-1;
+    wanderMove(w,dt,d,nearTown);
     if(d<17&&SAFE<=0&&!nearTown&&!uiBusy()){startFight(w,i);return}}
 }
 async function startFight(w,idx){
   G.busy=true;const r=await battle(w.foe,w.lv,{boss:w.boss});
   const k=WANDER.indexOf(w);if(k>=0&&r!=='lose'&&r!=='flee')WANDER.splice(k,1);
-  SAFE=r==='flee'?3.5:2.5;G.busy=false;hud();
+  SAFE=r==='flee'?3.5:2.5;if(r==='flee'){foeStop(w);w.cool=8}G.busy=false;hud();
   if(r==='lose')await handleDefeat();
 }
 async function handleDefeat(){
@@ -1597,6 +1627,7 @@ function drawEnt(c,e){
   else if(e.k==='me'){const p=G.p,mv=axis(),o={rb:p.sex==='f'?'#8a3a5a':'#2f4a6a',hr:p.sex==='f'?'long':'bun',wp:'sword',fl:p.dir,t:WALK,mv:mv.x||mv.y,up:p.fy<-.5&&!p.fx};if(mountOn()){drawMount(c,p.x,p.y,p.dir,WALK,o.mv);o.mv=0;o.t=0;if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y-9,o)}else{if(RUN.act)runFx(c,p,o);drawPerson(c,p.x,p.y,o)}}
   else if(e.k==='foe'){const w=e.w,f=FOES[w.foe],sc=w.boss?1.35:1;
     if(f.k==='man')drawPerson(c,w.x,w.y,{rb:f.rb,hr:f.hr,wp:f.wp,fl:w.fl||1,t:TIME,mv:1,sc});else drawBeast(c,w.x,w.y,f.k,{rb:f.rb,fl:w.fl||1,t:TIME,mv:1,sc});
+    if(w.mark>0){c.save();c.font='bold 22px '+FONT_T;c.textAlign='center';c.textBaseline='bottom';c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#f6efdc';c.strokeText('！',w.x,w.y-48*sc);c.fillStyle='#b0322b';c.fillText('！',w.x,w.y-48*sc);c.restore()}
     c.save();c.font='11px '+FONT_B;c.textAlign='center';c.fillStyle=w.boss?'#b0322b':'#2a2620';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.9)';c.strokeText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.fillText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.restore()}
 }
 function render(){
@@ -1697,7 +1728,7 @@ function locHasQuest(id){if(TIME-_lqT>.5){_lqT=TIME;_lq={};for(const n of NPCS)i
 function onKill(foeId){
   G.kills[foeId]=(G.kills[foeId]||0)+1;
   for(const id in G.qs){const q=QUESTS[id],st=G.qs[id];
-    if(st.st==='active'&&q.kind==='kill'&&q.tg===foeId&&st.n<q.cnt){st.n++;toast('〔'+q.n+'〕'+st.n+'/'+q.cnt);if(st.n>=q.cnt)toast('目標達成，可回去交付')}}
+    if(st.st==='active'&&q.kind==='kill'&&q.tg===foeId&&st.n<q.cnt){st.n++;toast('〔'+q.n+'〕'+st.n+'/'+q.cnt);if(st.n>=q.cnt)toast('目標達成，可回去交付');break}} /* 一次擊敗只算給最早接下的那一件 */
 }
 async function offerQuest(n,id){
   const q=QUESTS[id],i=await ask(n.n,q.off,['接下此事','容我三思']);
@@ -1868,7 +1899,7 @@ const say=(n,t)=>dlg(n,t,null).then(()=>{});
 const ask=(n,t,c)=>dlg(n,t,c);
 
 /* ---- 行囊選單 ---- */
-const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['adv','奇遇錄'],['guide','指南'],['log','更新日誌'],['sys','設定']];
+const TABS=[['status','狀態'],['inv','行囊'],['skill','武學'],['quest','任務'],['map','輿圖'],['adv','奇遇錄'],['beast','圖鑑'],['guide','指南'],['log','更新日誌'],['sys','設定']];
 const TYPEN={med:'丹藥酒食',pill:'靈丹',wpn:'兵器',arm:'衣甲',manual:'密籍',herb:'藥材',good:'貨物',misc:'雜物',seal:'印信'};
 function openMenu(tab){
   const el=$('menu');let cur=tab||'status',sel=null;el.hidden=false;
@@ -1936,8 +1967,9 @@ function openMenu(tab){
   function render(){
     if(cur==='log')logSeen();
     el.innerHTML='<div class="panel"><div class="tabs">'+TABS.map(t=>'<button class="btn'+(t[0]===cur?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+((t[0]==='status'&&(G.p.pts|0)>0)||(t[0]==='log'&&logUnread())?' <span style="color:#e8b923">●</span>':'')+'</button>').join('')+'<button class="btn x" data-x="1">關閉</button></div><div class="mbody" id="mb"></div></div>';
-    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='adv'?advBody():cur==='guide'?guideBody():cur==='log'?logBody():sysBody();
+    $('mb').innerHTML=cur==='status'?stBody():cur==='inv'?invBody():cur==='skill'?skBody():cur==='quest'?qBody():cur==='map'?mapBody():cur==='adv'?advBody():cur==='beast'?beastBody():cur==='guide'?guideBody():cur==='log'?logBody():sysBody();
     if(cur==='map')drawMap();
+    if(cur==='beast')paintBeasts($('mb'));
     if(cur==='sys'){const r=$('snd-vol');if(r)r.oninput=()=>sndVol(r.value/100);sndRefresh()}
     tutMenuHl(el,cur);
   }
@@ -2098,7 +2130,7 @@ async function battle(foeId,lv,opt){
   opt=opt||{};
   const p=G.p,F=foeStats(foeId,lv),fd=FOES[foeId],prevBusy=G.busy,s=stat();
   const el=$('battle'),log=$('b-log'),acts=$('b-acts'),sub=$('b-sub');
-  const E={hp:F.hp,mhp:F.hp,stun:0,psn:0,psd:0,charge:0,turn:0,spd:Math.round(8+lv*.9+(F.k==='wolf'||F.k==='tiger'?3:0)+(F.boss?2:0))};
+  const E={hp:F.hp,mhp:F.hp,stun:0,psn:0,psd:0,charge:0,turn:0,spd:Math.round(8+lv*.9+(F.k==='wolf'||F.k==='tiger'||F.k==='leopard'||F.k==='bird'?3:0)+(F.boss?2:0))};
   const P={guard:0,gk:0,psn:0};
   const CI=(opt.duel||opt.spar||opt.hook)?null:compInfo();let cdn=0; /* 同伴：論劍、切磋、入門指引不帶 */
   let res='lose',mode='main',want=null,rows=[];
@@ -2210,7 +2242,7 @@ async function battle(foeId,lv,opt){
     if(F.boss&&E.turn%3===2){E.charge=1;say2('「'+F.n+'」氣勢凝聚，似有一記重招！','red');addFx({k:'ring',x:BT.ep.x,y:BT.ep.y-24*BT.sc,r:90,col:'#b0322b',dur:700});
       addFx({k:'num',x:BT.ep.x,y:BT.ep.y-70*BT.sc,txt:'蓄力！',col:'#b0322b',big:1,dur:1100});upd();await sleep(750);return}
     const heavy=E.charge>0;E.charge=0;
-    const verb=F.k==='man'?({blade:'揮刀砍來',staff:'掄棍橫掃',sword:'挺劍直刺'}[fd.wp]||'揮拳打來'):({wolf:'張口撲咬',snake:'吐信噬來',bear:'揮掌拍下',tiger:'猛撲而至'}[F.k]||'撲來');
+    const verb=F.k==='man'?({blade:'揮刀砍來',staff:'掄棍橫掃',sword:'挺劍直刺'}[fd.wp]||'揮拳打來'):({wolf:'張口撲咬',snake:'吐信噬來',bear:'揮掌拍下',tiger:'猛撲而至',boar:'埋頭衝撞',ape:'揮臂抓來',scorpion:'翹尾螫來',spider:'噴絲撲咬',bird:'俯衝啄下',croc:'張顎咬來',ox:'低角頂來',leopard:'縱身撲至'}[F.k]||'撲來');
     say2(heavy?'「'+F.n+'」全力一擊，'+verb+'！':F.n+verb+'。',heavy?'red':'');
     await lunge('e');
     const dodge=clamp(.04+(s.spd-E.spd)*.012,0,.3);
@@ -2854,8 +2886,29 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.12.3';
+const GAME_VER='1.15.1';
 const CHANGELOG=[
+ {v:'1.15.1',d:'2026/12/29',t:'高原之上',a:[
+  ['新','新城鎮：玉樹、日喀則，附官道、商舖與新人物。'],
+  ['新','新增八件地方委託。']]},
+ {v:'1.15',d:'2026/12/29',t:'西出金城',a:[
+  ['新','新城鎮：蘭州、西寧、昌都，附官道、商舖與新人物。'],
+  ['新','新增十二件地方委託、兩種高原敵人。']]},
+ {v:'1.14.1',d:'2026/12/28',t:'敵人圖鑑',a:[
+  ['新','囊中新增「圖鑑」頁：擊敗過的敵人會記下樣貌、出沒地與掉落物。']]},
+ {v:'1.14',d:'2026/12/28',t:'百獸群寇',a:[
+  ['新','野外新增二十二種敵人，各地域出沒者不同。'],
+  ['改','擊敗一名敵人只計入一件委託（最早接下的那件）。'],
+  ['改','部分委託的討伐對象改換，原有進度保留。接下的目標較易遇見。']]},
+ {v:'1.13.2',d:'2026/12/28',t:'野敵追擊',a:[
+  ['改','野外敵人發現你時會示警，追得更快、會繞過水面，追久了會放棄。'],
+  ['改','敵人能追過官道了（仍不會在官道上出現）。']]},
+ {v:'1.13.1',d:'2026/12/27',t:'海港與滇池',a:[
+  ['新','新城鎮：泉州、揚州、昆明，附官道、商舖與新人物。'],
+  ['新','新增十四件地方委託。']]},
+ {v:'1.13',d:'2026/12/27',t:'江南湘黔',a:[
+  ['新','新城鎮：南昌、長沙、貴陽，附官道、商舖與新人物。'],
+  ['新','新增十三件地方委託。']]},
  {v:'1.12.3',d:'2026/12/27',t:'自創丹器',a:[
   ['新','自宅丹爐、鍛造台的「自由投料」可煉出自己命名的新丹、新兵甲，效果由材料與手藝決定。'],
   ['新','新增「自創配方簿」，煉成過的自創配方可一鍵投料。']]},
@@ -6108,6 +6161,602 @@ async function forgeFree(nm){
   }
 }
 
+/* ===== 1.13 新城鎮（第一批）：南昌、長沙、貴陽 —— 地點、場景主題、官道 =====
+   本檔插在 boot 之前，晚於 ID2LOC／NPCN／地產牙人的建立，故此處須自行補登（見 p26b）。 */
+Object.assign(TH,{
+gan:{g:'#d6dcba',w:'#b9c49a',road:'#cfc6a4',tr:['willow','broad','willow'],bst:'tile',wall:'#f0ebdc',roof:'#38423a',deco:'tower'},
+xiang:{g:'#d8d6ac',w:'#c2bf8c',road:'#ccc096',tr:['broad','bamboo','peach'],bst:'tile',wall:'#eadfc2',roof:'#5a3a30',deco:'pailou'},
+qian:{g:'#c6d4a4',w:'#a3b884',road:'#c3bd94',tr:['bamboo','pine','broad'],bst:'stilt',wall:'#b89a68',roof:'#3e4438',deco:'karst'}
+});
+Object.assign(LOCS,{
+nanchang:{n:'南昌',r:'jiangnan',kind:'city',ll:[115.9,28.7],th:'gan',sub:'canal',tw:'滕王閣',note:'贛江之濱，古稱豫章。滕王高閣臨江渚，落霞與孤鶩齊飛。',bld:[['A','inn','滕王客棧'],['B','med','旴江藥局'],['C','smith','豫章鐵坊'],['D','shop','洪都瓷行'],['E','tea','臨江酒肆']]},
+changsha:{n:'長沙',r:'jingchu',kind:'city',ll:[113.0,28.2],th:'xiang',pl:'潭州',note:'湘江北去，橘子洲頭。岳麓書院弦歌不輟，市井之中煙火最盛。',bld:[['A','inn','橘洲客棧'],['B','med','坡子街藥鋪'],['C','smith','湘鐵坊'],['D','shop','湘繡莊'],['E','tea','火宮殿']]},
+guiyang:{n:'貴陽',r:'dian',kind:'village',ll:[105.8,26.9],th:'qian',note:'黔中山城，峰巒環抱。南明河上甲秀樓，苗漢雜居，馬幫往來。',bld:[['V1','inn','甲秀客棧'],['V2','med','苗嶺藥鋪'],['V3','shop','馬幫集市'],['V4','house','甲秀樓','樓立於南明河巨石之上。簷角風鈴輕響，登樓可見群山如浪，一直湧到天邊。']]}
+});
+ID2LOC.length=0;ID2LOC.push(...Object.keys(LOCS));
+ARMS.nanchang=['iron_sword','steel_blade','qingfeng','pi_jia','jin_yi'];
+ARMS.changsha=['iron_sword','steel_blade','pi_jia','jin_yi','tie_bu'];
+ROADS.push(
+['hangzhou','nanchang',[[118.2,29.2]]],['nanchang','changsha',[[114.5,28.1]]],
+['xiangyang','changsha',[[112.2,30.2]]],['changsha','guiyang',[[110.2,27.4]]],
+['guiyang','guilin',[[108.6,25.8]]],['chengdu','guiyang',[[105.6,28.4]]]
+);
+
+/* ===== 1.13 第一批城鎮：人物與委託（南昌、長沙、貴陽） ===== */
+Object.assign(ITEMS,{
+letter_nc:{n:'滕王閣序拓本',t:'misc',p:0,d:'南昌王閣書吏所託，須送與長沙岳麓書生。'},
+letter_cs:{n:'岳麓手札',t:'misc',p:0,d:'岳麓書生寫給貴陽舊友的書信。'},
+letter_gy:{n:'馬幫路引',t:'misc',p:0,d:'貴陽馬鍋頭託交麗江馬幫的路引。'}
+});
+Object.assign(QUESTS,{
+/* ── 南昌 ── */
+q_nc_pirate:{n:'鄱陽水患',giver:'nc_yumin',lv:6,kind:'kill',tg:'shuifei',cnt:5,
+ off:'客官，鄱陽湖上水匪猖獗，漁船十艘倒有三艘不敢下網。\n客官若能打退水匪五人，湖上人家都念您的好。',
+ dg:'水匪還在湖上橫行，客官小心。',
+ dn:'好了好了，今晚總算能撒網了！這點碎銀和傷藥，是大夥兒湊的。',
+ rw:{exp:130,g:130,it:[['jinchuang',3]]}},
+q_nc_night:{n:'水寨暗樁',giver:'nc_yumin',lv:8,pre:'q_nc_pirate',kind:'kill',tg:'cike',cnt:3,
+ off:'水匪退了，可夜裡有黑衣人在碼頭打探，像是水寨派來報仇的刺客。\n客官送佛送到西，再幫我們除掉三個吧。',
+ dg:'黑衣人昨夜又在碼頭晃了一圈……',
+ dn:'這下水寨知道鄱陽不好惹了。客官請收下這份謝禮。',
+ rw:{exp:220,g:200,it:[['huichun',2]]}},
+q_nc_xu:{n:'落霞孤鶩',giver:'nc_wangshu',to:'cs_shusheng',lv:4,kind:'talk',give:'letter_nc',
+ off:'閣中新拓了一份《滕王閣序》，是長沙岳麓的一位書生託我拓的。\n少俠若往長沙，可否代為送去？',
+ dg:'拓本還在您身上呢，別讓雨打濕了。',
+ dn:'「落霞與孤鶩齊飛，秋水共長天一色」——好拓！多謝少俠千里相送，這點心意請收下。',
+ rw:{exp:110,g:160}},
+q_nc_herb:{n:'樟樹藥香',giver:'nc_yaoshi',lv:5,kind:'item',tg:'sanqi',cnt:2,
+ off:'天下藥材，不到樟樹不齊。偏偏今年三七缺貨，老朽的傷藥配不成了。\n少俠若能尋來兩份三七（南方藥鋪有售），必有回禮。',
+ dg:'三七還沒備齊？不急，但也別太久。',
+ dn:'好成色！這幾帖回春丹是剛成的，少俠帶著防身。',
+ rw:{exp:80,g:90,it:[['huichun',3]]}},
+q_nc_ci:{n:'昌南青瓷',giver:'nc_cishang',lv:5,kind:'item',tg:'qingci',cnt:2,
+ off:'有位貴客指名要兩件上好青瓷，小號偏偏斷了貨。\n少俠行走四方，若能代尋兩件，價錢好說。',
+ dg:'青瓷尋到了麼？貴客催得緊呢。',
+ dn:'釉色溫潤，正是貴客要的！說好的酬金，一文不少。',
+ rw:{exp:90,g:300}},
+/* ── 長沙 ── */
+q_cs_book:{n:'書院失書',giver:'cs_shusheng',lv:7,kind:'kill',tg:'shanzei',cnt:6,
+ off:'前日運書上山的車隊遇劫，書院數十卷藏書落在山賊手裡。他們不識字，只怕拿去引火！\n少俠若能擊退六名山賊，奪回藏書，書院上下感激不盡。',
+ dg:'藏書還沒奪回，學生心中難安。',
+ dn:'書卷大多完好！少俠此舉，功德無量。這是山長吩咐的謝禮。',
+ rw:{exp:180,g:150,it:[['xuming',1]]}},
+q_cs_letter:{n:'黔中故人',giver:'cs_shusheng',to:'gy_xiansheng',lv:8,pre:'q_cs_book',kind:'talk',give:'letter_cs',
+ off:'奪回的書裡，夾著一封舊友從貴陽寄來、我卻從未收到的信。\n三年不回，他必以為我忘了他。少俠可否替我送一封回信？',
+ dg:'信還在少俠身上，勞煩早日送到貴陽。',
+ dn:'他……還記得我？（讀信良久）多謝少俠，這方硯台錢請收下。',
+ rw:{exp:160,g:180}},
+q_cs_snake:{n:'岳麓蛇蹤',giver:'cs_chushi',lv:6,kind:'kill',tg:'dushe',cnt:5,
+ off:'我家後廚的柴，都靠樵夫從岳麓山上挑下來。如今山上毒蛇成群，沒人敢去，灶都快熄了！\n少俠幫忙除五條蛇，往後來火宮殿，保您吃得舒坦。',
+ dg:'蛇還沒除乾淨？我這柴只夠燒兩天了。',
+ dn:'柴火有著落了！來，乾糧和烈酒，路上吃。',
+ rw:{exp:130,g:110,it:[['ganliang',5],['jiu',3]]}},
+q_cs_silk:{n:'湘繡嫁衣',giver:'cs_xiuniang',lv:5,kind:'item',tg:'silk',cnt:3,
+ off:'城東張家嫁女，訂了一身湘繡嫁衣，偏偏好絲料不夠。\n少俠若能帶三匹絲綢來（江南、巴蜀價賤），奴家重謝。',
+ dg:'吉日近了，絲綢還沒到麼？',
+ dn:'這料子繡出的鳳凰一定好看！酬金請收下。',
+ rw:{exp:90,g:280}},
+/* ── 貴陽 ── */
+q_gy_tiger:{n:'黔山虎患',giver:'gy_zhailao',lv:9,kind:'kill',tg:'laohu',cnt:3,
+ off:'遠客，寨裡的牛羊接連被虎叼走，前夜連看寨的老黃狗也沒了。\n客人若能獵虎三頭，全寨擺酒相謝。',
+ dg:'虎還沒打盡，夜裡客人莫走山路。',
+ dn:'好漢子！全寨都謝你。這是大家湊的銀子。',
+ rw:{exp:240,g:200}},
+q_gy_gu:{n:'蠱影重重',giver:'gy_zhailao',lv:10,pre:'q_gy_tiger',kind:'kill',tg:'guren',cnt:4,
+ off:'虎是除了，可寨老我覺得不對：虎從不成群下山，是有人用蠱藥驅趕牠們。\n山裡藏著幾個外來的蠱師。客人可願替寨子除掉四人？',
+ dg:'蠱師未除，虎患遲早再起。',
+ dn:'果然是他們搗鬼！這幾味解毒藥和銀兩，客人務必收下。',
+ rw:{exp:320,g:260,it:[['jiedu',5],['xuming',2]]}},
+q_gy_road:{n:'茶馬路引',giver:'gy_mabang',to:'lj_maguo',lv:8,kind:'talk',give:'letter_gy',
+ off:'我的馬幫下月要走麗江，可那邊的路引得先送到，好讓人備下草料。\n少俠腳程快，替我跑一趟麗江如何？',
+ dg:'路引送到麗江馬幫了沒有？',
+ dn:'貴陽老馬的路引？好，草料我這就備下。辛苦了，拿去喝茶。',
+ rw:{exp:180,g:220}},
+q_gy_spice:{n:'酸湯香料',giver:'gy_apo',lv:7,kind:'item',tg:'spice',cnt:2,
+ off:'阿婆的酸湯，少一味嶺南的香料就不是那個味道。\n後生仔要是往南邊走，替阿婆帶兩包回來喲。',
+ dg:'香料呢？阿婆的湯還等著下鍋。',
+ dn:'就是這個香！來來來，這些藥草是阿婆上山採的，拿去。',
+ rw:{exp:90,g:120,it:[['jiedu',3],['huichun',2]]}}
+});
+for(const n of [
+/* 南昌（城） */
+{id:'nc_wangshu',loc:'nanchang',n:'王閣書吏',at:'plazaL',look:{rb:'#3a4a6a',hr:'scarf',wp:'brush'},q:['q_nc_xu'],lines:['滕王閣屢毀屢建，文章卻一直在。','王勃寫序時年紀甚輕，少俠看著也不大，前程未可限量。']},
+{id:'nc_yaoshi',loc:'nanchang',n:'樟樹藥師',at:'nB',look:{rb:'#4a6a4a',hr:'white',wp:'bag'},q:['q_nc_herb'],lines:['藥不過樟樹不齊，藥不過樟樹不靈。','炮製之功，一分都省不得。']},
+{id:'nc_yumin',loc:'nanchang',n:'鄱陽漁戶',at:'eR',look:{rb:'#5a6a5a',hr:'hat',wp:'staff'},q:['q_nc_pirate','q_nc_night'],lines:['鄱陽湖大得看不到邊，起風時浪比房子高。','秋天湖水退了，灘上全是候鳥。']},
+{id:'nc_cishang',loc:'nanchang',n:'瓷器客商',at:'nD',look:{rb:'#8a5a3a',hr:'hat',wp:'bag'},q:['q_nc_ci'],lines:['昌南的窯火，千年不熄。','白如玉，明如鏡，薄如紙，聲如磬。']},
+{id:'nc_shuoshu',loc:'nanchang',n:'臨江說客',at:'sq',look:{rb:'#7a6a4a',hr:'scarf',wp:'fan'},role:'rumor',lines:['登滕王閣不飲一杯，等於白來。','贛江上來來往往的船，帶來的消息比貨還多。']},
+/* 長沙（城） */
+{id:'cs_shusheng',loc:'changsha',n:'岳麓書生',at:'plazaL',look:{rb:'#6a7a8a',hr:'scarf',wp:'fan'},q:['q_cs_book','q_cs_letter'],lines:['惟楚有材，於斯為盛。','讀萬卷書，行萬里路；少俠走的路，只怕比我讀的書多。']},
+{id:'cs_chushi',loc:'changsha',n:'火宮殿廚子',at:'eR',look:{rb:'#8a3a2a',hr:'scarf',wp:'none'},q:['q_cs_snake'],lines:['無辣不歡！客官能吃幾分辣？','臭豆腐聞著臭，吃著香。']},
+{id:'cs_xiuniang',loc:'changsha',n:'湘繡娘子',at:'nD',look:{rb:'#8a4a6a',hr:'long',wp:'none'},q:['q_cs_silk'],lines:['湘繡的虎，毛絲根根分明，像要撲出來。','一針一線，急不得。']},
+{id:'cs_laobing',loc:'changsha',n:'天心閣老卒',at:'gate',look:{rb:'#5a4a3a',hr:'white',wp:'staff'},role:'rumor',lines:['長沙城牆厚，守過不知多少回。','年紀大了，打不動了，只剩一肚子舊事。']},
+/* 貴陽（村） */
+{id:'gy_zhailao',loc:'guiyang',n:'苗寨寨老',at:'plaza',look:{rb:'#2a3a5a',hr:'turban',wp:'staff'},q:['q_gy_tiger','q_gy_gu'],lines:['客人遠來，先喝一碗攔路酒。','山裡的事，山裡人最清楚。']},
+{id:'gy_mabang',loc:'guiyang',n:'馬幫鍋頭',at:'field',look:{rb:'#6a4a2a',hr:'hat',wp:'blade'},q:['q_gy_road'],lines:['地無三里平，全靠一雙腿和幾匹滇馬。','馬鈴一響，山鬼也得讓道。']},
+{id:'gy_apo',loc:'guiyang',n:'蠟染阿婆',at:'nV3',look:{rb:'#3a4a7a',hr:'white',wp:'none'},q:['q_gy_spice'],lines:['蠟畫上去，靛青染出來，花紋就活了。','三天不吃酸，走路打躥躥。']},
+{id:'gy_xiansheng',loc:'guiyang',n:'甲秀樓教書先生',at:'nV4',look:{rb:'#5a5a6a',hr:'scarf',wp:'brush'},lines:['天無三日晴，教書倒是清靜。','山外的故人，不知如今可好。']}
+]){NPCS.push(n);NPCN[n.id]=n}
+/* 置產：新城鎮也有地產牙人 */
+for(const id of ['nanchang','changsha','guiyang']){const L=LOCS[id];
+  const n={id:'estate_'+id,loc:id,n:'地產牙人',at:L.kind==='city'?[23,17.5]:[18,14.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,lines:['置產安居，方是長久之計。']};
+  NPCS.push(n);NPCN[n.id]=n}
+
+/* ===== 1.13.1 新城鎮（第二批）：泉州、揚州、昆明 —— 地點、場景主題、官道 ===== */
+Object.assign(TH,{
+min:{g:'#dcd6ac',w:'#c3c48e',road:'#d0c29a',tr:['palm','broad','palm'],bst:'red',wall:'#dfa582',roof:'#8a3a2a',deco:'pagoda'},
+yang:{g:'#d5ddba',w:'#b8c69c',road:'#cdc9ab',tr:['willow','peach','willow'],bst:'tile',wall:'#f2eee0',roof:'#34383a',deco:'pailou'},
+kun:{g:'#d3dfa8',w:'#b0c686',road:'#d2c79c',tr:['peach','pine','broad'],bst:'tile',wall:'#f0e4c6',roof:'#4a3c34',deco:'none'}
+});
+Object.assign(LOCS,{
+quanzhou:{n:'泉州',r:'lingnan',kind:'city',ll:[118.4,25.1],th:'min',sub:'harbor',note:'刺桐花開滿城紅。漲海聲中萬國商，番舶帆檣如林。',bld:[['A','inn','刺桐客棧'],['B','med','番藥行'],['C','smith','船釘鐵坊'],['D','shop','市舶商行'],['E','tea','清源茶館']]},
+yangzhou:{n:'揚州',r:'jiangnan',kind:'city',ll:[119.2,32.6],th:'yang',sub:'canal',pl:'淮左',note:'淮左名都，竹西佳處。二分明月，十里春風，鹽船往來不絕。',bld:[['A','inn','二十四橋客棧'],['B','med','廣陵藥局'],['C','smith','邗江鐵鋪'],['D','shop','鹽運商行'],['E','tea','富春茶社']]},
+kunming:{n:'昆明',r:'dian',kind:'city',ll:[102.7,25.0],th:'kun',sub:'lake',note:'滇池之畔，四季如春。花市終年不歇，西山睡佛臥看煙波。',bld:[['A','inn','翠湖客棧'],['B','med','滇南藥行'],['C','smith','滇銅鐵坊'],['D','shop','花市商行'],['E','tea','過橋米線館']]}
+});
+ID2LOC.length=0;ID2LOC.push(...Object.keys(LOCS));
+ARMS.quanzhou=['steel_blade','qingfeng','pi_jia','jin_yi'];
+ARMS.yangzhou=['qingfeng','longquan','jin_yi'];
+ARMS.kunming=['steel_blade','miao_dao','pi_jia','jin_yi'];
+ROADS.push(
+['guangzhou','quanzhou',[[115.9,23.8]]],['quanzhou','nanchang',[[117.2,26.8]]],['quanzhou','hangzhou',[[119.2,27.6]]],
+['yangzhou','gusu',[[119.9,32.1]]],['kaifeng','yangzhou',[[117.2,33.9]]],
+['dali','kunming'],['kunming','guiyang',[[104.3,25.8]]]
+);
+
+/* ===== 1.13.1 第二批城鎮：人物與委託（泉州、揚州、昆明） ===== */
+Object.assign(ITEMS,{
+letter_yz:{n:'廣陵琴譜',t:'misc',p:0,d:'揚州琴娘手抄的琴譜，託交姑蘇故人。'},
+letter_qz:{n:'番舶貨單',t:'misc',p:0,d:'泉州船主託交廣州海商的貨單。'},
+letter_km:{n:'銅鐘圖樣',t:'misc',p:0,d:'昆明銅匠繪的鐘樣，須送大理官府過目。'}
+});
+Object.assign(QUESTS,{
+/* ── 揚州 ── */
+q_yz_salt:{n:'鹽船遇劫',giver:'yz_yanshang',lv:5,kind:'kill',tg:'shuifei',cnt:6,
+ off:'這位少俠，實不相瞞，運河上這個月已有三條鹽船遭劫。\n鹽是官家的貨，少一斤都要問罪。少俠若能打退水匪六人，商行必有重謝。',
+ dg:'水匪未退，鹽船不敢開。',
+ dn:'好！今日便可發船了。這是商行的謝銀。',
+ rw:{exp:130,g:220}},
+q_yz_night:{n:'暗夜鹽梟',giver:'yz_yanshang',lv:8,pre:'q_yz_salt',kind:'kill',tg:'cike',cnt:3,
+ off:'水匪背後另有其人。鹽梟見劫船不成，竟買了刺客，要取老朽性命。\n少俠可否再幫一回，除掉那三個刺客？',
+ dg:'老朽這幾夜不敢闔眼，少俠千萬快些。',
+ dn:'總算能睡個安穩覺了。這份厚禮，少俠切莫推辭。',
+ rw:{exp:240,g:380,it:[['xuming',1]]}},
+q_yz_qin:{n:'廣陵遺音',giver:'yz_qinniang',to:'gusu_boss',lv:4,kind:'talk',give:'letter_yz',
+ off:'妾身抄了一卷琴譜，原是要給姑蘇一位知音。他如今開了綢莊，想是忙得忘了撫琴。\n少俠若往姑蘇，可否代為轉交？',
+ dg:'琴譜還在少俠身上。',
+ dn:'這筆跡……（沉默良久）我已多年不曾碰琴了。勞少俠走這一趟，一點心意。',
+ rw:{exp:110,g:170}},
+q_yz_tea:{n:'早茶缺葉',giver:'yz_chushi',lv:5,kind:'item',tg:'tea',cnt:3,
+ off:'揚州人早上皮包水，沒有好茶怎麼行？偏偏這批茶葉在路上受了潮。\n少俠若能帶三包茶葉來（荊楚、江南價賤），小店感激不盡。',
+ dg:'茶葉還沒到？客人都要掀桌子了。',
+ dn:'好茶！來，這幾樣點心乾糧帶著路上吃。',
+ rw:{exp:80,g:200,it:[['ganliang',4]]}},
+q_yz_pearl:{n:'螺鈿點睛',giver:'yz_qiqi',lv:8,kind:'item',tg:'pearl',cnt:2,
+ off:'老漢做了半輩子漆器，這架屏風只差兩顆明珠點鳳眼。\n南海珍珠要往嶺南海邊去尋，少俠若肯代勞，工錢好商量。',
+ dg:'鳳眼還空著呢。',
+ dn:'妙！這一點上去，鳳凰就要飛了。少俠請收下。',
+ rw:{exp:140,g:560}},
+/* ── 泉州 ── */
+q_qz_pirate:{n:'刺桐港外',giver:'qz_chuanzhu',lv:9,kind:'kill',tg:'haidao',cnt:6,
+ off:'客官，港外來了一股海盜，專等番舶進港時下手。我的船困在灣裡半個月了。\n你若能打退六個，船資、酬金都好說。',
+ dg:'海盜還在港外游弋。',
+ dn:'痛快！帆總算能升起來了。這是答應你的酬金。',
+ rw:{exp:260,g:240}},
+q_qz_bill:{n:'貨通南海',giver:'qz_chuanzhu',to:'haishang',lv:9,pre:'q_qz_pirate',kind:'talk',give:'letter_qz',
+ off:'船能走了，可這批貨的單子得先到廣州海商手裡，他好備下銀兩。\n陸路快些，勞你跑一趟如何？',
+ dg:'貨單送到廣州了沒有？',
+ dn:'泉州來的貨單？好，銀子我這就備。辛苦了，這點腳錢拿著。',
+ rw:{exp:220,g:320}},
+q_qz_china:{n:'番客求瓷',giver:'qz_shibo',lv:6,kind:'item',tg:'qingci',cnt:3,
+ off:'番客要訂中土青瓷，市舶司催得急，港裡卻湊不齊。\n少俠若能尋來三件（江南產瓷，價賤），照市價之上收。',
+ dg:'青瓷未齊，番客的船可不等人。',
+ dn:'件件完好！市舶司記你一功。',
+ rw:{exp:120,g:430}},
+q_qz_snake:{n:'蟳埔蛇影',giver:'qz_apo',lv:8,kind:'kill',tg:'dushe',cnt:5,
+ off:'阿婆簪花圍上的那些花，都是後山採的。這陣子山裡蛇多，姑娘們不敢上去了。\n後生仔幫阿婆趕一趕，五條就好。',
+ dg:'蛇還在喔，花都要謝了。',
+ dn:'真乖！這些解毒散是阿婆備著的，你帶去。',
+ rw:{exp:170,g:140,it:[['jiedu',4]]}},
+/* ── 昆明 ── */
+q_km_tiger:{n:'西山虎蹤',giver:'km_huanong',lv:10,kind:'kill',tg:'laohu',cnt:3,
+ off:'少俠，西山上的花田是我一家的生計，可近來虎蹤不斷，誰也不敢上山。\n若能獵得三頭，這一季的花錢分您一份。',
+ dg:'山上還有虎嘯，花都沒人收。',
+ dn:'太好了！花還趕得上開市。這是說好的酬金。',
+ rw:{exp:270,g:220}},
+q_km_herb:{n:'滇藥入方',giver:'km_yaodong',lv:8,kind:'item',tg:'lingzhi',cnt:2,
+ off:'《滇南本草》裡有一方，須用靈芝兩株。小號庫裡的叫蟲蛀了。\n少俠若能尋來，必以好藥相贈。',
+ dg:'靈芝還沒湊齊麼？',
+ dn:'上好！這兩丸續命丹，是照方新製的。',
+ rw:{exp:150,g:120,it:[['xuming',2]]}},
+q_km_gu:{n:'銅礦蠱患',giver:'km_tongjiang',lv:11,kind:'kill',tg:'guren',cnt:4,
+ off:'鑄鐘要銅，銅要下礦。礦上近日來了幾個蠱師，礦工接連昏倒，誰也不敢下去。\n少俠能否除掉四人？',
+ dg:'礦上蠱師未除，爐子只能空燒。',
+ dn:'礦工們能下井了！這口鐘，總算鑄得成。',
+ rw:{exp:340,g:260,it:[['jiedu',4]]}},
+q_km_bell:{n:'金殿銅鐘',giver:'km_tongjiang',to:'dali_guan',lv:11,pre:'q_km_gu',kind:'talk',give:'letter_km',
+ off:'鐘樣已繪好，依例須送大理官府過目，蓋了印才能開爐。\n少俠腳程快，替老漢走一趟。',
+ dg:'圖樣送到大理了沒有？',
+ dn:'這鐘樣端正大氣，准了！勞你奔波，拿去喝碗茶。',
+ rw:{exp:200,g:300}},
+q_km_mixian:{n:'過橋一味',giver:'km_mixian',lv:7,kind:'item',tg:'spice',cnt:2,
+ off:'我這碗米線的湯底，少了嶺南香料就差一口氣。\n少俠若往海邊去，替我帶兩包。',
+ dg:'香料還沒到，湯我都不敢端出去。',
+ dn:'香！這一碗熱的您趁熱吃，銀子也收好。',
+ rw:{exp:100,g:220,it:[['jiu',3]]}}
+});
+for(const n of [
+/* 揚州（城） */
+{id:'yz_qinniang',loc:'yangzhou',n:'廣陵琴娘',at:'plazaL',look:{rb:'#6a5a8a',hr:'long',wp:'none'},q:['q_yz_qin'],lines:['二十四橋明月夜，玉人何處教吹簫。','琴聲要靜下心才聽得見。']},
+{id:'yz_yanshang',loc:'yangzhou',n:'鹽商總管',at:'nD',look:{rb:'#6a3a2a',hr:'hat',wp:'bag'},q:['q_yz_salt','q_yz_night'],lines:['天下鹽利，兩淮居半。','錢多了，覬覦的人也就多了。']},
+{id:'yz_chushi',loc:'yangzhou',n:'富春點心師傅',at:'eR',look:{rb:'#7a6a5a',hr:'scarf',wp:'none'},q:['q_yz_tea'],lines:['早上皮包水，晚上水包皮。','包子要三丁，乾絲要燙得透。']},
+{id:'yz_qiqi',loc:'yangzhou',n:'漆器老匠',at:'nB',look:{rb:'#4a3a3a',hr:'white',wp:'brush'},q:['q_yz_pearl'],lines:['一層漆乾了才能上下一層，急不來。','好漆器傳得了三代人。']},
+{id:'yz_shuoshu',loc:'yangzhou',n:'揚州評話先生',at:'sq',look:{rb:'#7a6a4a',hr:'scarf',wp:'fan'},role:'rumor',lines:['啪！且聽在下分解。','煙花三月下揚州，來得早不如來得巧。']},
+/* 泉州（城） */
+{id:'qz_chuanzhu',loc:'quanzhou',n:'番舶船主',at:'plazaR',look:{rb:'#2a5a6a',hr:'turban',wp:'blade'},q:['q_qz_pirate','q_qz_bill'],lines:['順風下南洋，一去就是半年。','海上的規矩：見了風暴，先扔貨，後保人？不，先保人。']},
+{id:'qz_shibo',loc:'quanzhou',n:'市舶司吏',at:'plazaL',look:{rb:'#3a3a6a',hr:'hat',wp:'brush'},q:['q_qz_china'],lines:['凡番舶入港，先抽分，後買賣。','帳目不清，一船貨都得扣著。']},
+{id:'qz_apo',loc:'quanzhou',n:'蟳埔阿婆',at:'eR',look:{rb:'#a83a4a',hr:'white',wp:'none'},q:['q_qz_snake'],lines:['頭上一圍花，今生來世都漂亮。','蚵仔厝冬暖夏涼喔。']},
+{id:'qz_laoshui',loc:'quanzhou',n:'老舟師',at:'nB',look:{rb:'#5a5a4a',hr:'white',wp:'staff'},role:'rumor',lines:['看針路，觀星斗，老漢閉著眼也能到占城。','番客帶來的消息，比香料還雜。']},
+/* 昆明（城） */
+{id:'km_huanong',loc:'kunming',n:'西山花農',at:'plazaL',look:{rb:'#5a7a4a',hr:'hat',wp:'bag'},q:['q_km_tiger'],lines:['這裡天氣好，花一年開到頭。','滇池的水汽養花。']},
+{id:'km_yaodong',loc:'kunming',n:'藥行東家',at:'nB',look:{rb:'#4a6a5a',hr:'white',wp:'none'},q:['q_km_herb'],lines:['滇中多奇藥，識得的人卻少。','藥能救人，用錯了也能害人。']},
+{id:'km_tongjiang',loc:'kunming',n:'鑄銅匠',at:'nD',look:{rb:'#7a4a2a',hr:'scarf',wp:'none'},q:['q_km_gu','q_km_bell'],lines:['滇銅天下聞名。','好鐘一敲，聲傳十里。']},
+{id:'km_mixian',loc:'kunming',n:'米線館老闆',at:'eR',look:{rb:'#8a5a3a',hr:'scarf',wp:'none'},q:['q_km_mixian'],lines:['湯面上一層油，看著不冒氣，燙得很！','先下肉片，再下米線。']},
+{id:'km_laozhe',loc:'kunming',n:'翠湖老者',at:'sq',look:{rb:'#6a6a6a',hr:'white',wp:'staff'},role:'rumor',lines:['坐在湖邊看水鳥，一坐就是一天。','大觀樓上那副長聯，你可讀全了？']}
+]){NPCS.push(n);NPCN[n.id]=n}
+/* 置產：地產牙人 */
+for(const id of ['quanzhou','yangzhou','kunming']){
+  const n={id:'estate_'+id,loc:id,n:'地產牙人',at:[23,17.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,lines:['置產安居，方是長久之計。']};
+  NPCS.push(n);NPCN[n.id]=n}
+
+/* ===== 1.14 新敵人（22 種）、出沒地域、任務目標加權 ===== */
+Object.assign(FOES,{
+dipi:{n:'潑皮',k:'man',hp:.9,at:.95,rb:'#8a6a5a',wp:'none',hr:'bun',drop:[['ganliang',.3],['daopu',.3]]},
+yezhu:{n:'野豬',k:'boar',hp:1.15,at:1.05,df:1.1,g:.6,rb:'#5a4636',drop:[['ganliang',.45]]},
+chai:{n:'豺狗',k:'wolf',hp:.85,at:1.15,xp:.95,g:.6,rb:'#a8603a',drop:[['langpi',.55]]},
+daomu:{n:'盜墓賊',k:'man',at:1.05,g:1.6,rb:'#5a5038',wp:'brush',hr:'scarf',drop:[['jiedu',.25],['daopu',.3]]},
+ying:{n:'蒼鷹',k:'bird',hp:.7,at:1.35,xp:1.1,g:.5,rb:'#6a5640',drop:[]},
+feizei:{n:'飛賊',k:'man',hp:.8,at:1.35,xp:1.2,g:1.6,rb:'#2e3446',wp:'blade',hr:'scarf',drop:[['huichun',.12],['daopu',.3]]},
+langqi:{n:'塞外狼騎',k:'man',hp:1.15,at:1.2,xp:1.2,rb:'#7a4a2a',wp:'blade',hr:'hat',drop:[['jiu',.35],['daopu',.3]]},
+xiangma:{n:'響馬',k:'man',at:1.15,rb:'#8a3a2a',wp:'blade',hr:'turban',drop:[['jiu',.3],['jinchuang',.2]]},
+tuolong:{n:'鼉龍',k:'croc',hp:1.35,at:1.15,df:1.3,xp:1.3,g:.6,rb:'#4a5a44',drop:[['yaodan',.3]]},
+yuanhou:{n:'惡猿',k:'ape',hp:.95,at:1.15,xp:1.05,g:.6,rb:'#8a6238',drop:[['ganliang',.4],['huanling',.1]]},
+yanxiao:{n:'私鹽梟',k:'man',hp:1.1,at:1.1,g:1.7,rb:'#46505a',wp:'staff',hr:'hat',drop:[['jinchuang',.3],['daopu',.3]]},
+zhizhu:{n:'毒蛛',k:'spider',hp:.75,at:1.15,po:1,xp:.95,g:.5,rb:'#3a2e3e',drop:[['yaodan',.45]]},
+paoge:{n:'亂刀幫眾',k:'man',at:1.1,rb:'#3a3a3a',wp:'blade',hr:'turban',drop:[['jiu',.35],['daopu',.35]]},
+duxie:{n:'毒蠍',k:'scorpion',hp:.75,at:1.2,df:1.2,po:1,xp:1,g:.5,rb:'#6a3a2a',drop:[['yaodan',.5]]},
+bao:{n:'山豹',k:'leopard',hp:1.1,at:1.45,xp:1.4,g:.6,rb:'#c89a44',drop:[['langpi',.55]]},
+eyu:{n:'巨鱷',k:'croc',hp:1.45,at:1.3,df:1.3,xp:1.5,g:.6,rb:'#5a6038',drop:[['yaodan',.35]]},
+wokou:{n:'倭寇',k:'man',at:1.3,xp:1.3,g:1.4,rb:'#2a3a5a',wp:'sword',hr:'bun',drop:[['huichun',.12],['jinchuang',.3]]},
+shaxie:{n:'沙蠍',k:'scorpion',hp:.9,at:1.25,df:1.25,po:1,xp:1.15,g:.6,rb:'#b48c4c',drop:[['yaodan',.45]]},
+jiu:{n:'禿鷲',k:'bird',hp:.95,at:1.2,xp:1.1,g:.5,rb:'#3e3830',drop:[]},
+mojiao:{n:'魔教徒',k:'man',at:1.2,xp:1.3,g:1.3,rb:'#7a1e26',wp:'sword',hr:'long',drop:[['huichun',.15],['huanling',.2]]},
+maoniu:{n:'野牦牛',k:'ox',hp:1.7,at:1.1,df:1.25,xp:1.4,g:.6,rb:'#33291f',drop:[['ganliang',.5]]},
+huzi:{n:'關外鬍子',k:'man',hp:1.1,at:1.2,xp:1.15,g:1.2,rb:'#5a4630',wp:'blade',hr:'hat',drop:[['jiu',.4],['jinchuang',.2]]}
+});
+/* 各地域新增的出沒敵人 */
+for(const[r,a]of Object.entries({
+zhongyuan:['dipi','yezhu'],guanzhong:['chai','daomu'],yanzhao:['ying','feizei','langqi'],qilu:['xiangma','yezhu'],
+jingchu:['tuolong','yezhu','yuanhou'],jiangnan:['yanxiao','tuolong'],bashu:['yuanhou','zhizhu','paoge'],dian:['duxie','zhizhu','bao','yezhu'],
+lingnan:['eyu','wokou','zhizhu'],hexi:['shaxie','jiu'],xiyu:['shaxie','mojiao','jiu'],tubo:['maoniu','jiu'],saibei:['langqi','ying'],guanwai:['huzi','yezhu']
+}))REG[r].foes.push(...a);
+/* 敵人種類變多後，仍讓「接了任務的目標」比較常出現 */
+function spawnPick(f){
+  const want=f.filter(id=>Object.keys(G.qs).some(k=>{const q=QUESTS[k],s=G.qs[k];return q&&s.st==='active'&&q.kind==='kill'&&q.tg===id&&(s.n||0)<q.cnt}));
+  return want.length&&Math.random()<.5?pick(want):pick(f);
+}
+
+/* ===== 1.14 新獸形的畫法（豬、猿、蠍、蛛、禽、鱷、牛、豹），其餘沿用原 drawBeast ===== */
+const NEWBEAST={
+boar(c,rb,mv){c.beginPath();c.ellipse(-1,-10,12,8,0,0,6.3);c.fill();c.stroke();
+  c.strokeStyle=rb;c.lineWidth=3;c.beginPath();c.moveTo(-8,-5);c.lineTo(-8-mv*.4,0);c.moveTo(5,-5);c.lineTo(5+mv*.4,0);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.moveTo(7,-16);c.quadraticCurveTo(17,-17,20,-9);c.lineTo(19,-5);c.quadraticCurveTo(10,-4,7,-9);c.closePath();c.fill();c.stroke();
+  c.beginPath();for(let i=-9;i<8;i+=3){c.moveTo(i,-17);c.lineTo(i-1,-21)}c.stroke();
+  c.strokeStyle='#f2ecd8';c.lineWidth=1.8;c.beginPath();c.moveTo(16,-6);c.quadraticCurveTo(21,-6,21,-12);c.stroke();
+  c.fillStyle='#1d1a16';c.beginPath();c.arc(13,-13,1.1,0,6.3);c.arc(19,-7,1.3,0,6.3);c.fill()},
+ape(c,rb,mv){c.strokeStyle=rb;c.lineWidth=3;c.beginPath();c.moveTo(-6,-8);c.quadraticCurveTo(-18,-6,-14,-18);c.stroke();
+  c.beginPath();c.moveTo(-3,-7);c.lineTo(-5-mv*.5,0);c.moveTo(3,-7);c.lineTo(5+mv*.5,0);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.ellipse(0,-13,7,9,.25,0,6.3);c.fill();c.stroke();
+  c.strokeStyle=rb;c.lineWidth=3;c.beginPath();c.moveTo(3,-17);c.quadraticCurveTo(13,-12,11+mv,-1);c.moveTo(-3,-17);c.quadraticCurveTo(-10,-10,-9-mv,-1);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.arc(3,-25,6,0,6.3);c.fill();c.stroke();
+  c.fillStyle='#e8c8a0';c.beginPath();c.ellipse(5,-24,3.6,4,0,0,6.3);c.fill();
+  c.fillStyle='#1d1a16';c.beginPath();c.arc(4,-25,.9,0,6.3);c.arc(7,-25,.9,0,6.3);c.fill()},
+scorpion(c,rb,mv){c.beginPath();for(let i=-6;i<=6;i+=4){c.moveTo(i,-5);c.lineTo(i-4,0+(i%8?mv*.5:-mv*.5))}c.stroke();
+  c.beginPath();c.ellipse(0,-6,10,4.5,0,0,6.3);c.fill();c.stroke();
+  c.strokeStyle=rb;c.lineWidth=4;c.beginPath();c.moveTo(-8,-7);c.quadraticCurveTo(-20,-12,-13,-22);c.quadraticCurveTo(-8,-28,-2,-22);c.stroke();
+  c.fillStyle='#1d1a16';c.beginPath();c.moveTo(-3,-24);c.lineTo(4,-18);c.lineTo(-4,-20);c.closePath();c.fill();
+  c.lineWidth=2.5;c.beginPath();c.moveTo(7,-7);c.lineTo(14,-12);c.moveTo(8,-4);c.lineTo(16,-4);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.fillStyle=rb;for(const[x,y]of[[16,-13],[18,-4]]){c.beginPath();c.ellipse(x,y,4,3,0,0,6.3);c.fill();c.stroke();c.beginPath();c.moveTo(x+1,y);c.lineTo(x+5,y-1);c.stroke()}},
+spider(c,rb,mv){c.strokeStyle=rb;c.lineWidth=2;c.beginPath();for(let i=0;i<4;i++){const s=i%2?mv:-mv,x=-4+i*3;
+    c.moveTo(x,-10);c.lineTo(x-12+i*2,-17+i);c.lineTo(x-16+i*2+s,0);c.moveTo(x,-10);c.lineTo(x+10+i*2,-17+i);c.lineTo(x+13+i*2-s,0)}c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.ellipse(-4,-11,8,7,0,0,6.3);c.fill();c.stroke();c.beginPath();c.arc(6,-10,4.5,0,6.3);c.fill();c.stroke();
+  c.fillStyle='#b0322b';c.beginPath();c.moveTo(-4,-15);c.lineTo(-1,-11);c.lineTo(-4,-7);c.lineTo(-7,-11);c.closePath();c.fill();c.beginPath();c.arc(7,-11,1.1,0,6.3);c.arc(10,-10,1.1,0,6.3);c.fill()},
+bird(c,rb,mv,t){const f=Math.sin(t*9)*8;c.translate(0,-12+Math.sin(t*3)*2);
+  c.beginPath();c.moveTo(-2,-8);c.quadraticCurveTo(-13,-18-f,-25,-12-f);c.quadraticCurveTo(-14,-9-f*.4,-3,-3);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.ellipse(1,-6,9,5,-.2,0,6.3);c.fill();c.stroke();
+  c.beginPath();c.moveTo(-7,-5);c.lineTo(-16,-1);c.lineTo(-7,-2);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.arc(10,-11,4,0,6.3);c.fill();c.stroke();c.fillStyle='#d9a62b';c.beginPath();c.moveTo(13,-13);c.quadraticCurveTo(20,-11,15,-7);c.lineTo(13,-10);c.closePath();c.fill();c.stroke();
+  c.fillStyle=rb;c.beginPath();c.moveTo(2,-8);c.quadraticCurveTo(10,-20+f,23,-16+f);c.quadraticCurveTo(14,-10+f*.4,7,-4);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#f2ecd8';c.beginPath();c.arc(11,-12,1.5,0,6.3);c.fill();c.fillStyle='#1d1a16';c.beginPath();c.arc(11.4,-12,.8,0,6.3);c.fill()},
+croc(c,rb,mv){c.beginPath();c.moveTo(-9,-9);c.quadraticCurveTo(-18,-8,-25,-1+mv);c.quadraticCurveTo(-16,-2,-8,-3);c.closePath();c.fill();c.stroke();
+  c.strokeStyle=rb;c.lineWidth=3;c.beginPath();c.moveTo(-6,-4);c.lineTo(-9-mv*.5,0);c.moveTo(6,-4);c.lineTo(9+mv*.5,0);c.stroke();c.strokeStyle='#1d1a16';c.lineWidth=1.2;
+  c.beginPath();c.ellipse(0,-6,12,5,0,0,6.3);c.fill();c.stroke();c.beginPath();c.moveTo(9,-10);c.lineTo(25,-7);c.lineTo(25,-4);c.lineTo(10,-2);c.closePath();c.fill();c.stroke();
+  c.beginPath();for(let i=-8;i<9;i+=4){c.moveTo(i-2,-10);c.lineTo(i,-14);c.lineTo(i+2,-10)}c.fill();c.stroke();
+  c.strokeStyle='#f2ecd8';c.lineWidth=1;c.beginPath();for(let x=13;x<24;x+=3){c.moveTo(x,-5);c.lineTo(x+1,-2.5);c.lineTo(x+2,-5)}c.stroke();
+  c.fillStyle='#d9a62b';c.beginPath();c.arc(12,-10,1.6,0,6.3);c.fill()},
+ox(c,rb,mv){c.beginPath();c.ellipse(-2,-14,14,10,0,0,6.3);c.fill();c.stroke();
+  c.strokeStyle=rb;c.lineWidth=4;c.beginPath();c.moveTo(-10,-7);c.lineTo(-10-mv*.3,0);c.moveTo(7,-7);c.lineTo(7+mv*.3,0);c.stroke();
+  c.lineWidth=2;c.beginPath();for(let x=-13;x<11;x+=3){c.moveTo(x,-8);c.lineTo(x-1,-2)}c.moveTo(-15,-17);c.quadraticCurveTo(-22,-14,-19,-4);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.ellipse(13,-15,7,7,0,0,6.3);c.fill();c.stroke();
+  c.beginPath();c.moveTo(10,-20);c.quadraticCurveTo(2,-25,6,-31);c.moveTo(16,-20);c.quadraticCurveTo(25,-23,23,-31);c.strokeStyle='#1d1a16';c.lineWidth=4.4;c.stroke();c.strokeStyle='#e8e0c8';c.lineWidth=2.4;c.stroke();
+  c.fillStyle='#e8e0c8';c.beginPath();c.ellipse(16,-11,3.5,2.5,0,0,6.3);c.fill();c.fillStyle='#1d1a16';c.beginPath();c.arc(15,-17,1.1,0,6.3);c.fill()},
+leopard(c,rb,mv){c.strokeStyle=rb;c.lineWidth=3;c.beginPath();c.moveTo(-11,-10);c.quadraticCurveTo(-25,-4,-23,-19);c.moveTo(-8,-6);c.lineTo(-9-mv*.6,0);c.moveTo(8,-6);c.lineTo(10+mv*.6,0);c.stroke();
+  c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.beginPath();c.ellipse(0,-9,12,5.5,0,0,6.3);c.fill();c.stroke();c.beginPath();c.arc(13,-14,5.5,0,6.3);c.fill();c.stroke();
+  c.beginPath();c.moveTo(9,-18);c.lineTo(10,-22);c.lineTo(13,-19);c.moveTo(15,-19);c.lineTo(18,-22);c.lineTo(18,-17);c.fill();c.stroke();
+  c.fillStyle='#3a2a18';for(const[x,y]of[[-8,-10],[-4,-7],[-2,-11],[2,-8],[5,-11],[8,-8],[-6,-12]]){c.beginPath();c.arc(x,y,1.4,0,6.3);c.fill()}
+  c.fillStyle='#1d1a16';c.beginPath();c.arc(15,-15,1,0,6.3);c.arc(18,-12,1.1,0,6.3);c.fill()}
+};
+const drawBeastOld=drawBeast;
+drawBeast=function(c,x,y,k,o){
+  const fn=NEWBEAST[k];if(!fn)return drawBeastOld(c,x,y,k,o);
+  o=o||{};const s=(o.sc||1)*(o.z||1),fl=o.fl||1,rb=o.rb||'#7a756c',t=o.t||0,mv=o.mv?Math.sin(t*12)*1.5:0;
+  c.save();c.translate(x,y);c.scale(s*fl,s);c.lineCap='round';c.lineJoin='round';
+  c.fillStyle='rgba(30,22,10,.24)';c.beginPath();c.ellipse(0,1,13,3.5,0,0,6.3);c.fill();c.strokeStyle='#1d1a16';c.lineWidth=1.2;c.fillStyle=rb;
+  fn(c,rb,mv,t);c.restore();
+};
+
+/* ===== 1.14 部分委託改換討伐對象（任務代號與進度不變，舊存檔照用） ===== */
+for(const[id,o]of Object.entries({
+t_emei:{tg:'yuanhou',off:'阿彌陀佛。蜀道惡猿搶奪香客包袱，傷人無數，貧尼心有不忍。少俠若為我降伏五頭惡猿，貧尼便授峨嵋印信。',dg:'惡猿未除，香客不安。'},
+q_huashanpu:{tg:'daomu',off:'老朽守在此洞，只為一卷劍譜殘篇。山下盜墓賊覬覦已久，你替我除八個，殘篇便贈你。'},
+q_kf_thief:{tg:'dipi',off:'壯士留步！近日汴河碼頭有一夥潑皮，強索船錢，夜裡偷扒漕貨，開封府人手不足。\n壯士若能教訓四名潑皮，府衙自有重賞。\n（潑皮常在城外野地出沒。）',dg:'潑皮未清，壯士且去。'},
+q_dt_head:{tg:'feizei',off:'雲岡石窟的佛首，近日被飛賊鑿去數尊，匠人們痛心疾首。\n聽說賊人藏在城外，客官若能拿下五名飛賊，小老兒必有重謝。',dg:'飛賊未除，佛首的下落也還沒著落。'},
+q_dt_bandit:{n:'狼騎犯邊',tg:'langqi',off:'大同乃九邊重鎮，近來塞外狼騎頻頻犯邊，劫掠商旅。\n末將守關有責，無暇他顧。壯士若能擊退五名狼騎，軍中有賞。',dg:'狼騎未退，邊關不得安寧。'},
+q_jiutian:{tg:'zhizhu',off:'《九天心經》乃峨嵋祕藏。山中毒蛛傷了不少採藥弟子，少俠若能除蛛六隻，貧尼便取經相贈。'},
+q_du:{tg:'duxie',off:'毒經啊……要有蠍尾的毒針才能開卷。去，替老婆子抓八隻毒蠍回來，要活的……死的也行。'},
+q_xy_han:{n:'漢水鼉禍',tg:'tuolong',off:'客官，漢水上近日來了幾條鼉龍，專掀渡船。老漢撐了一輩子船，從沒這般提心吊膽。\n客官若能除掉六條，老漢給您免一輩子船錢！',dg:'鼉龍還在江裡翻騰呢，客官再辛苦些。'},
+q_bingpo:{tg:'mojiao',off:'冰窟之中，藏有《冰魄訣》。近來魔教徒擾我天山，你若能除六個，我便放你入內取訣。'},
+q_gl_snake:{n:'漓江鱷患',tg:'eyu',off:'客人，漓江灘上近來爬出幾條巨鱷，連水牛都敢拖下水。老漢打了一輩子魚，卻不敢撒網了。\n客人若能除鱷五條，老漢感激不盡。',dg:'江裡的鱷還沒除盡呢，客人千萬小心。'},
+q_tl_karez:{n:'坎兒井蠍穴',tg:'shaxie',off:'吐魯番能在火洲活下去，全靠坎兒井引來雪山融水。近來沙蠍在井道裡築穴，掏井人一下去就被螫。\n客官若能除掉六隻沙蠍，守井人世世代代感念。',dg:'沙蠍還在井邊爬呢，客官務必小心。'},
+q_cs_snake:{n:'岳麓野豬',tg:'yezhu',off:'我家後廚的柴，都靠樵夫從岳麓山上挑下來。如今山上野豬橫衝直撞，沒人敢去，灶都快熄了！\n少俠幫忙除五頭野豬，往後來火宮殿，保您吃得舒坦。',dg:'野豬還沒除乾淨？我這柴只夠燒兩天了。'},
+q_gy_tiger:{n:'黔山豹患',tg:'bao',off:'遠客，寨裡的牛羊接連被豹子叼走，前夜連看寨的老黃狗也沒了。\n客人若能獵豹三頭，全寨擺酒相謝。',dg:'豹子還沒打盡，夜裡客人莫走山路。'},
+q_gy_gu:{off:'豹是除了，可寨老我覺得不對：山豹從不成群下山，是有人用蠱藥驅趕牠們。\n山裡藏著幾個外來的蠱師。客人可願替寨子除掉四人？',dg:'蠱師未除，豹患遲早再起。'},
+q_yz_salt:{tg:'yanxiao',off:'這位少俠，實不相瞞，運河上這個月已有三條鹽船遭劫，幹的是私鹽梟。\n鹽是官家的貨，少一斤都要問罪。少俠若能打退鹽梟六人，商行必有重謝。',dg:'鹽梟未退，鹽船不敢開。'},
+q_yz_night:{off:'鹽梟背後另有金主。那人見劫船不成，竟買了刺客，要取老朽性命。\n少俠可否再幫一回，除掉那三個刺客？'},
+q_qz_pirate:{tg:'wokou',off:'客官，港外來了一股倭寇，專等番舶進港時下手。我的船困在灣裡半個月了。\n你若能打退六個，船資、酬金都好說。',dg:'倭寇還在港外游弋。'},
+q_qz_snake:{n:'蟳埔蛛網',tg:'zhizhu',off:'阿婆簪花圍上的那些花，都是後山採的。這陣子花叢裡盡是毒蛛，姑娘們不敢上去了。\n後生仔幫阿婆清一清，五隻就好。',dg:'蜘蛛還在喔，花都要謝了。'},
+q_km_tiger:{n:'西山豬害',tg:'yezhu',off:'少俠，西山上的花田是我一家的生計，可近來野豬成群拱田，誰也趕不走。\n若能除掉三頭，這一季的花錢分您一份。',dg:'野豬還在拱我的花田哪。'},
+q_km_gu:{n:'銅礦毒蛛',tg:'zhizhu',off:'鑄鐘要銅，銅要下礦。礦道裡近日爬滿毒蛛，礦工接連昏倒，誰也不敢下去。\n少俠能否除掉四隻？',dg:'礦道的毒蛛未除，爐子只能空燒。'},
+q_dashou:{tg:'maoniu',off:'野牦牛發狂，傷了朝聖的牧人。少俠若能降伏兩頭，貧僧便傳授一卷《大手印要訣》。'}
+}))Object.assign(QUESTS[id],o);
+
+/* ===== 1.14.1 敵人圖鑑（囊中「圖鑑」頁）。擊敗紀錄沿用既有的 G.kills，舊存檔直接有資料 ===== */
+const FOE_NOTE={
+shanzei:'佔山為王的尋常盜匪，欺善怕惡。',mazei:'來去如風，搶了就走。',shadao:'黃沙裡討生活，最認得水源。',shuifei:'水性精熟，專劫渡船漕舟。',haidao:'海上亡命之徒，刀口舔血。',
+guren:'驅蟲使毒，近身前先備解毒散。',eseng:'披著袈裟的兇徒，皮粗肉厚。',cike:'身薄而劍快，先下手為強。',lang:'餓極了連人也敢撲。',xuelang:'雪嶺之上成群獵食。',
+dushe:'藏於草澤，一口便毒。',heixiong:'力大皮厚，硬拚吃虧。',laohu:'百獸之長，一撲要命。',
+dipi:'市井無賴，仗著人多。',yezhu:'獠牙外翻，撞起人來不回頭。',chai:'比狼小，卻更狡詐。',daomu:'掘墓盜寶，身上常帶值錢物事。',ying:'盤旋高處，俯衝如箭。',
+feizei:'高來高去，身手滑溜。',langqi:'塞外騎手，下了馬一樣兇悍。',xiangma:'攔路前先放一支響箭。',tuolong:'江中老物，甲厚難傷。',yuanhou:'靈巧貪食，專搶行囊。',
+yanxiao:'販私鹽的亡命客，出手闊綽。',zhizhu:'結網林間，螫人帶毒。',paoge:'結幫成夥，一言不合便拔刀。',duxie:'尾針帶毒，甲殼堅硬。',bao:'伏樹窺人，出爪極快。',
+eyu:'潛伏水邊，張口能斷舟楫。',wokou:'渡海而來，刀法狠辣。',shaxie:'潛沙而行，色與地同。',jiu:'專候倒斃的行人，也敢啄活人。',mojiao:'行事詭祕，劍招邪異。',
+maoniu:'高原巨獸，低頭一衝勢不可當。',huzi:'關外綠林，酒量與刀法俱佳。',
+jianke:'以劍會友，點到未必為止。',yinshi:'不問世事，一出手便知深淺。',shouling:'守著不該被打擾的地方。',guijiang:'黃沙深處，執念未散。',jianying:'前人劍意所化，虛實難辨。',yinbing:'不知名姓，甲胄猶在。',
+b_heifeng:'落霞一帶盜匪之首。',b_fanjiang:'水寨頭領，翻江攪浪。',b_shakuang:'沙盜首領，刀起沙飛。',b_guwang:'群蠱之主。',b_mabang:'草原馬幫的大當家。',b_lunjian:'獨來獨往，只求一敗。',
+b_feidao:'專盜王公府邸。',b_xianfeng:'犯邊鐵騎的先鋒。',b_baishe:'修行多年的巨蛇。',b_langwang:'十八盤群狼之首。',b_yanmen:'雁門道上刀法第一的惡客。',b_shanjun:'爪下亡魂無數的虎王。',
+b_chimian:'火焰山下的兇人。',b_xiongwang:'老林裡最大的那一頭。',b_kunlun:'非人間尋常之物。'
+};
+const foeRegions=id=>Object.values(REG).filter(r=>r.foes.includes(id)).map(r=>r.n);
+const beastList=()=>Object.keys(FOES).filter(k=>k.slice(0,4)!=='tut_');
+function beastBody(){
+  const all=beastList(),seen=all.filter(k=>(G.kills[k]|0)>0),
+    groups=[['野外人物',k=>!FOES[k].boss&&FOES[k].k==='man'&&foeRegions(k).length],['野外禽獸',k=>!FOES[k].boss&&FOES[k].k!=='man'&&foeRegions(k).length],['首領大敵',k=>FOES[k].boss],['江湖異人',k=>!FOES[k].boss&&!foeRegions(k).length]];
+  const card=k=>{const f=FOES[k],n=G.kills[k]|0,rg=foeRegions(k),
+      where=rg.length?rg.join('、'):n?'行蹤成謎':f.boss?'接了相關委託方會現身':'尚無線索',
+      drop=(f.drop||[]).map(([i])=>ITEMS[i].n).join('、');
+    return'<div class="bcard'+(n?'':' no')+'"><canvas data-foe="'+k+'" width="220" height="180"></canvas><b>'+(n?esc(f.n):'？？？')+'</b><small>出沒：'+esc(where)+'</small>'+
+      (n?'<small>擊敗：'+n+(f.po?'　帶毒':'')+'</small><small>可得：'+esc(drop||'無')+'</small><small class="k">'+esc(FOE_NOTE[k]||'')+'</small>':'<small class="k">擊敗後方知詳情。</small>')+'</div>'};
+  return'<h3>敵人圖鑑　<span class="k">已擊敗 '+seen.length+'／'+all.length+' 種</span></h3>'+groups.map(([t,fn])=>{const l=all.filter(fn);
+    return'<h3 style="margin-top:14px">'+t+'　<span class="k">'+l.filter(k=>(G.kills[k]|0)>0).length+'／'+l.length+'</span></h3><div class="bgrid">'+l.map(card).join('')+'</div>'}).join('');
+}
+function paintBeasts(root){
+  root.querySelectorAll('canvas[data-foe]').forEach(cv=>{const k=cv.dataset.foe,f=FOES[k],c=cv.getContext('2d');c.clearRect(0,0,220,180);
+    const o={rb:f.rb,hr:f.hr,wp:f.wp,fl:1,t:0,sc:f.k==='man'?3.2:3};
+    if(f.k==='man')drawPerson(c,110,160,o);else drawBeast(c,110,150,f.k,o);
+    if(!(G.kills[k]|0)){c.globalCompositeOperation='source-atop';c.fillStyle='#4a4234';c.fillRect(0,0,220,180);c.globalCompositeOperation='source-over'}});
+}
+{const st=document.createElement('style');st.textContent='.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}.bcard{border:1px solid var(--ink3);padding:6px;text-align:center;line-height:1.45;min-width:0}.bcard canvas{width:110px;height:90px;max-width:100%}.bcard b,.bcard small{display:block}.bcard small{font-size:13px}.bcard.no{opacity:.6}';document.head.appendChild(st)}
+
+/* ===== 1.15 新城鎮（第三批）：蘭州、西寧、昌都 —— 地點、主題、官道、高原新敵人 ===== */
+Object.assign(FOES,{
+xuebao:{n:'雪豹',k:'leopard',hp:1.15,at:1.45,xp:1.45,g:.6,rb:'#c9c7be',drop:[['langpi',.55]]},
+daoma:{n:'盜馬賊',k:'man',hp:1.05,at:1.2,xp:1.15,g:1.5,rb:'#6a3a3a',wp:'blade',hr:'hat',drop:[['jiu',.35],['huichun',.12]]}
+});
+FOE_NOTE.xuebao='雪線上的影子，撲下來才知道牠在。';
+FOE_NOTE.daoma='專偷商隊與牧人的馬，跑得比誰都快。';
+REG.tubo.foes.push('xuebao','daoma');
+/* 隴西與河湟一帶原本落在中原（新手等級）的空檔 */
+REGBOX.push(['tubo',101.5,33.5,102.6,37],['hexi',102.6,33.5,105,37]);
+Object.assign(TH,{
+lan:{g:'#dccc98',w:'#c4ae74',road:'#cdb884',tr:['willow','dead','broad'],bst:'flat',wall:'#d8b880',roof:'#6a3a28',deco:'pagoda'},
+huang:{g:'#cdd29a',w:'#b0b878',road:'#cabf92',tr:['pine','broad'],bst:'flat',wall:'#e6d2a8',roof:'#7a2e22',deco:'flags'},
+chamdo:{g:'#c4c99c',w:'#a2aa7c',road:'#c6bc94',tr:['pine','snowpine'],bst:'flat',wall:'#efe4d0',roof:'#8a2a22',deco:'flags'}
+});
+Object.assign(LOCS,{
+lanzhou:{n:'蘭州',r:'hexi',kind:'city',ll:[103.8,36.1],th:'lan',sub:'canal',note:'黃河穿城而過，古稱金城。羊皮筏子順流，浮橋橫鎖濁浪。',bld:[['A','inn','黃河客棧'],['B','med','隴上藥鋪'],['C','smith','金城鐵坊'],['D','shop','皮筏商行'],['E','tea','清湯牛肉麵']]},
+xining:{n:'西寧',r:'tubo',kind:'city',ll:[101.7,36.7],th:'huang',note:'河湟重鎮，茶馬互市之地。西望青海，水天一色。',bld:[['A','inn','湟水客棧'],['B','med','藏藥鋪'],['C','smith','河湟鐵鋪'],['D','shop','茶馬商行'],['E','tea','酥油茶館']]},
+changdu:{n:'昌都',r:'tubo',kind:'village',ll:[97.2,31.1],th:'chamdo',note:'三江並流，峽谷深切。茶馬古道上的要津。',bld:[['V1','inn','三江客棧'],['V2','med','峽谷藥帳'],['V3','shop','茶馬驛'],['V4','house','強巴林寺','酥油燈一排排亮著。僧人低聲誦經，經筒轉動的聲音像流水。']]}
+});
+ID2LOC.length=0;ID2LOC.push(...Object.keys(LOCS));
+ARMS.lanzhou=['steel_blade','qingfeng','wan_dao','pi_jia','tie_bu'];
+ARMS.xining=['steel_blade','wan_dao','pi_jia','diao_qiu'];
+ROADS.push(
+['changan','lanzhou',[[106.2,35.5]]],['lanzhou','xining'],['lanzhou','jiayuguan',[[102.6,37.9]]],
+['xining','changdu',[[99.2,34]]],['changdu','chengdu',[[100.4,31.3]]],['changdu','lasa',[[94,30.3]]]
+);
+
+/* ===== 1.15 第三批城鎮：人物與委託（蘭州、西寧、昌都） ===== */
+Object.assign(ITEMS,{
+letter_lz:{n:'茶引文書',t:'misc',p:0,d:'蘭州皮筏把頭託交西寧茶馬司的文書。'},
+letter_xn:{n:'經卷包裹',t:'misc',p:0,d:'西寧寺僧託交昌都強巴林寺的經卷。'},
+letter_chd:{n:'鹽井帳冊',t:'misc',p:0,d:'昌都鹽戶的帳冊，須交麗江馬鍋頭核對。'}
+});
+Object.assign(QUESTS,{
+/* ── 蘭州 ── */
+q_lz_raft:{n:'皮筏失貨',giver:'lz_fatou',lv:9,kind:'kill',tg:'shadao',cnt:6,
+ off:'客官，黃河上運貨靠的就是羊皮筏子。可貨一上岸，就叫沙盜盯上了。\n客官若能打退沙盜六人，腳錢分您一份。',
+ dg:'沙盜還在岸上守著呢。',
+ dn:'好！這一批貨總算能進城了。這是謝銀。',
+ rw:{exp:210,g:260}},
+q_lz_letter:{n:'茶引西行',giver:'lz_fatou',to:'xn_chasi',lv:9,pre:'q_lz_raft',kind:'talk',give:'letter_lz',
+ off:'貨要往西寧去，茶引文書得先到茶馬司，晚了就得扣貨。\n勞您先走一步，替我送到。',
+ dg:'文書送到西寧了沒有？',
+ dn:'蘭州的茶引？印信齊全，放行。辛苦了，這是腳錢。',
+ rw:{exp:190,g:240}},
+q_lz_vulture:{n:'禿鷲啄羊',giver:'lz_muyang',lv:10,kind:'kill',tg:'jiu',cnt:4,
+ off:'北山上的禿鷲越來越大膽，連活羊羔都敢叼。\n客官幫忙打下四隻，老漢請你吃手抓羊肉。',
+ dg:'天上那幾個黑影還在打轉哩。',
+ dn:'這下羊羔保住了！肉乾和酒，路上帶著。',
+ rw:{exp:240,g:150,it:[['ganliang',5],['jiu',3]]}},
+q_lz_grape:{n:'葡萄美酒',giver:'lz_mian',lv:8,kind:'item',tg:'grape',cnt:2,
+ off:'有位老主顧，吃麵偏要配西域葡萄。可往吐魯番的路遠，我走不開。\n客官若帶兩份葡萄乾回來，價錢從優。',
+ dg:'葡萄還沒到？老主顧天天來問。',
+ dn:'顆顆飽滿！來，酬金收好，再來一碗麵。',
+ rw:{exp:150,g:380}},
+/* ── 西寧 ── */
+q_xn_tea:{n:'茶馬互市',giver:'xn_chasi',lv:9,kind:'item',tg:'tea',cnt:4,
+ off:'高原上寧可三日無糧，不可一日無茶。今年茶到得少，互市的馬換不成。\n少俠若能帶四包茶葉來，官價收購，另有賞銀。',
+ dg:'茶葉未齊，牧人都在城外等著。',
+ dn:'好！這批茶能換回十匹良馬。賞銀在此。',
+ rw:{exp:170,g:560}},
+q_xn_thief:{n:'失馬',giver:'xn_muren',lv:11,kind:'kill',tg:'daoma',cnt:4,
+ off:'我家十匹馬，一夜之間全叫盜馬賊趕走了。那是一家人過冬的指望。\n少俠替我收拾四個賊人，好教他們不敢再來。',
+ dg:'馬還沒有下落……',
+ dn:'馬找回來七匹！這是家裡僅有的一點銀子，您一定收下。',
+ rw:{exp:290,g:220,it:[['xuming',1]]}},
+q_xn_bear:{n:'湖畔熊蹤',giver:'xn_muren',lv:12,pre:'q_xn_thief',kind:'kill',tg:'heixiong',cnt:3,
+ off:'馬是回來了，可青海湖邊的草場上又出了黑熊，牧人不敢靠近。\n少俠能不能再幫一回，除掉三頭？',
+ dg:'熊還在湖邊，牛羊餓著肚子呢。',
+ dn:'草場又能放牧了！長生天保佑您。',
+ rw:{exp:340,g:260}},
+q_xn_sutra:{n:'經卷南行',giver:'xn_seng',to:'chd_lama',lv:10,kind:'talk',give:'letter_xn',
+ off:'寺中抄成一函經卷，要送往昌都強巴林寺。路遠山高，僧人腳力不濟。\n少俠可願代勞？這是一樁功德。',
+ dg:'經卷仍在少俠身上，勞煩莫使受潮。',
+ dn:'經卷完好無缺。善哉，善哉。這串加持過的藥丸，贈與施主。',
+ rw:{exp:260,g:200,it:[['xuming',2]]}},
+/* ── 昌都 ── */
+q_chd_monk:{n:'古道惡僧',giver:'chd_boss',lv:11,kind:'kill',tg:'eseng',cnt:4,
+ off:'茶馬道上有幾個假扮僧人的惡徒，攔著馬幫強要「香火錢」。\n少俠若能教訓四人，馬幫上下都記您的情。',
+ dg:'惡僧還在道上攔人。',
+ dn:'痛快！馬鈴又能響了。這是弟兄們湊的。',
+ rw:{exp:300,g:300}},
+q_chd_wolf:{n:'三江狼嚎',giver:'chd_boss',lv:12,pre:'q_chd_monk',kind:'kill',tg:'xuelang',cnt:5,
+ off:'入冬了，峽谷裡的雪狼成群，夜裡圍著馱隊打轉。\n少俠再幫一回，除掉五頭，今年最後一趟才走得成。',
+ dg:'昨夜又聽見狼嚎，馬都不肯走。',
+ dn:'這一趟能走了。高原的情分，不說謝字，銀子拿著。',
+ rw:{exp:360,g:320}},
+q_chd_salt:{n:'鹽井帳冊',giver:'chd_yanhu',to:'lj_maguo',lv:10,kind:'talk',give:'letter_chd',
+ off:'我家的鹽，歷年都是麗江馬鍋頭收去。今年帳目對不上，得請他核一核。\n少俠往南走時，順路捎去可好？',
+ dg:'帳冊送到麗江了沒有？',
+ dn:'昌都的鹽帳？喔，是我少算了一馱。多謝跑這一趟，這是酬勞。',
+ rw:{exp:240,g:300}},
+q_chd_herb:{n:'峽谷尋藥',giver:'chd_amchi',lv:11,kind:'item',tg:'xuelian',cnt:2,
+ off:'寺裡有位老僧咳了一冬，藥方裡缺兩朵雪蓮。\n老身腿腳不行了，施主若能尋來，是積德的事。',
+ dg:'雪蓮尋到了麼？',
+ dn:'好藥！這幾服解毒散與丹藥，施主收著。',
+ rw:{exp:220,g:160,it:[['jiedu',4],['xuming',1]]}}
+});
+for(const n of [
+/* 蘭州（城） */
+{id:'lz_fatou',loc:'lanzhou',n:'皮筏把頭',at:'plazaL',look:{rb:'#7a5a2a',hr:'turban',wp:'staff'},q:['q_lz_raft','q_lz_letter'],lines:['黃河的脾氣，撐三十年筏子才摸得著。','筏子看著軟，浪裡最穩。']},
+{id:'lz_mian',loc:'lanzhou',n:'麵館師傅',at:'eR',look:{rb:'#d8d0c0',hr:'scarf',wp:'none'},q:['q_lz_grape'],lines:['一清二白三紅四綠五黃。','拉麵要多細，客官只管說。']},
+{id:'lz_muyang',loc:'lanzhou',n:'北山牧羊人',at:'nB',look:{rb:'#8a7a5a',hr:'hat',wp:'staff'},q:['q_lz_vulture'],lines:['白塔山上望下去，黃河像條腰帶。','羊認得我的嗓子。']},
+{id:'lz_shuyi',loc:'lanzhou',n:'金城驛卒',at:'sq',look:{rb:'#4a4a5a',hr:'hat',wp:'sword'},role:'rumor',lines:['往西出了關，一路黃沙。','驛站裡南來北往，什麼話都聽得到。']},
+/* 西寧（城） */
+{id:'xn_chasi',loc:'xining',n:'茶馬司吏',at:'plazaL',look:{rb:'#3a4a6a',hr:'hat',wp:'brush'},q:['q_xn_tea'],lines:['以茶易馬，朝廷舊制。','沒有茶引，一片茶葉也過不去。']},
+{id:'xn_muren',loc:'xining',n:'青海牧人',at:'eR',look:{rb:'#8a3a3a',hr:'turban',wp:'none'},q:['q_xn_thief','q_xn_bear'],lines:['青海湖大得像天掉在地上。','湖裡的鳥島，春天滿是鳥蛋。']},
+{id:'xn_seng',loc:'xining',n:'塔爾寺僧',at:'nB',look:{rb:'#8a2a2a',hr:'bun',wp:'none'},q:['q_xn_sutra'],lines:['酥油花開在寒天裡，天一熱就化了。','心靜處，即道場。']},
+{id:'xn_laoshang',loc:'xining',n:'老行商',at:'sq',look:{rb:'#6a5a4a',hr:'white',wp:'bag'},role:'rumor',lines:['高原上喘氣都費勁，慢慢走。','一碗酥油茶下肚，什麼寒氣都沒了。']},
+/* 昌都（村） */
+{id:'chd_boss',loc:'changdu',n:'馬幫首領',at:'plaza',look:{rb:'#5a3a2a',hr:'hat',wp:'blade'},q:['q_chd_monk','q_chd_wolf'],lines:['茶馬道上，人信馬，馬信人。','過江要溜索，怕高的別往下看。']},
+{id:'chd_yanhu',loc:'changdu',n:'鹽井婦人',at:'field',look:{rb:'#3a5a6a',hr:'long',wp:'none'},q:['q_chd_salt'],lines:['鹽是江邊一勺一勺曬出來的。','桃花開時曬的鹽最好。']},
+{id:'chd_amchi',loc:'changdu',n:'藏醫阿媽',at:'nV2',look:{rb:'#6a4a6a',hr:'white',wp:'bag'},q:['q_chd_herb'],lines:['雪山上的草，都是藥。','高處走得急，頭就要疼。']},
+{id:'chd_lama',loc:'changdu',n:'強巴林寺喇嘛',at:'nV4',look:{rb:'#8a2a2a',hr:'bun',wp:'none'},lines:['三江水流得急，寺裡的日子走得慢。','扎西德勒。']}
+]){NPCS.push(n);NPCN[n.id]=n}
+for(const id of ['lanzhou','xining','changdu']){const L=LOCS[id];
+  const n={id:'estate_'+id,loc:id,n:'地產牙人',at:L.kind==='city'?[23,17.5]:[18,14.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,lines:['置產安居，方是長久之計。']};
+  NPCS.push(n);NPCN[n.id]=n}
+
+/* ===== 1.15.1 新城鎮（第四批）：玉樹、日喀則 ===== */
+Object.assign(TH,{
+yushu:{g:'#bccb8a',w:'#9aae70',road:'#c4bc92',tr:['pine'],bst:'yurt',wall:'#f2ede0',roof:'#2a4a7a',deco:'tuft'},
+tsang:{g:'#d4cca4',w:'#b4aa80',road:'#d0c49c',tr:['dead','pine'],bst:'flat',wall:'#f4f0e4',roof:'#7a1e1e',deco:'flags'}
+});
+Object.assign(LOCS,{
+yushu:{n:'玉樹',r:'tubo',kind:'village',ll:[97.0,33.0],th:'yushu',note:'三江之源，草原接天。每逢盛夏，賽馬聲震四野。',bld:[['V1','inn','結古客帳'],['V2','med','藏醫帳'],['V3','shop','賽馬集市'],['V4','house','嘛呢石城','億萬塊刻了經文的石頭壘成一座城。轉經的人一圈一圈走著，腳下的土被踏得發亮。']]},
+rikaze:{n:'日喀則',r:'tubo',kind:'city',ll:[88.2,29.1],th:'tsang',note:'後藏重鎮，年楚河畔。扎什倫布金頂耀日，宗山古堡俯瞰全城。',bld:[['A','inn','年楚客棧'],['B','med','藏藥院'],['C','smith','銅佛鐵坊'],['D','shop','宗山市集'],['E','tea','甜茶館']]}
+});
+ID2LOC.length=0;ID2LOC.push(...Object.keys(LOCS));
+ARMS.rikaze=['steel_blade','wan_dao','jin_yi','diao_qiu'];
+ROADS.push(['xining','yushu',[[99,35]]],['yushu','changdu'],['lasa','rikaze',[[89.8,29.3]]]);
+/* ── 人物與委託 ── */
+Object.assign(ITEMS,{
+letter_ys:{n:'賽馬帖',t:'misc',p:0,d:'玉樹頭人邀西寧牧人赴賽馬會的帖子。'},
+letter_rk:{n:'貝葉經函',t:'misc',p:0,d:'扎什倫布寺僧託交雪域大輪寺的貝葉經。'}
+});
+Object.assign(QUESTS,{
+q_ys_leopard:{n:'雪線豹影',giver:'ys_touren',lv:12,kind:'kill',tg:'xuebao',cnt:3,
+ off:'客人，賽馬會快到了，可雪豹下了山，夜裡直撲馬群。\n客人若能除掉三頭，結古草原記您一功。',
+ dg:'雪豹還在山上盯著馬群。',
+ dn:'馬群安穩了！這是部落的謝禮。',
+ rw:{exp:360,g:280}},
+q_ys_invite:{n:'賽馬之邀',giver:'ys_touren',to:'xn_muren',lv:12,pre:'q_ys_leopard',kind:'talk',give:'letter_ys',
+ off:'今年的賽馬會，想請西寧的老朋友來。帖子得親手送到才算禮數。\n勞客人跑一趟。',
+ dg:'帖子送到西寧了沒有？',
+ dn:'玉樹的賽馬帖？好啊，我一定去！辛苦你了，喝碗熱茶再走。',
+ rw:{exp:240,g:260}},
+q_ys_yak:{n:'草場牦牛',giver:'ys_amu',lv:13,kind:'kill',tg:'maoniu',cnt:3,
+ off:'幾頭野牦牛闖進草場，頂翻了我兩頂帳篷。\n後生仔有力氣，幫阿嬤趕走牠們吧。',
+ dg:'野牦牛還在帳篷外頭轉呢。',
+ dn:'好孩子。奶渣和肉乾帶著，餓了就吃。',
+ rw:{exp:380,g:240,it:[['ganliang',6]]}},
+q_ys_cordy:{n:'夏草採藥',giver:'ys_amchi',lv:11,kind:'item',tg:'cordyceps',cnt:2,
+ off:'老朽配藥缺兩份蟲草。價錢貴，可病人等不得。\n少俠若能帶來，必以好藥相抵。',
+ dg:'蟲草湊齊了麼？',
+ dn:'成色上好。這些續命丹，是老朽的壓箱底。',
+ rw:{exp:220,g:200,it:[['xuming',3]]}},
+q_rk_horse:{n:'商道馬賊',giver:'rk_shangren',lv:12,kind:'kill',tg:'daoma',cnt:5,
+ off:'從這裡往南的商道上，盜馬賊越發猖狂，騾馬隊都不敢出城。\n少俠若能打退五人，市集各家湊錢相謝。',
+ dg:'馬賊未退，貨都堆在院裡。',
+ dn:'騾馬隊總算能走了！這是各家的心意。',
+ rw:{exp:370,g:420}},
+q_rk_monk:{n:'寺前惡客',giver:'rk_lama',lv:13,kind:'kill',tg:'eseng',cnt:5,
+ off:'有一夥外來惡僧，在朝聖路上勒索香客，敗壞佛門清名。\n施主若能制伏五人，功德無量。',
+ dg:'香客仍不敢獨行。',
+ dn:'善哉。這一卷心得與藥丸，施主收下。',
+ rw:{exp:420,g:260,it:[['xuming',2]]}},
+q_rk_sutra:{n:'貝葉東傳',giver:'rk_lama',to:'lama',lv:13,pre:'q_rk_monk',kind:'talk',give:'letter_rk',
+ off:'寺中有一函貝葉經，是雪域大輪寺借閱多年的。如今路上清淨了，請施主送去。',
+ dg:'經函尚在施主身上。',
+ dn:'貝葉無損。施主一路護持，老僧以茶相謝。',
+ rw:{exp:300,g:300}},
+q_rk_bear:{n:'年楚熊患',giver:'rk_nongfu',lv:12,kind:'kill',tg:'heixiong',cnt:4,
+ off:'青稞快熟了，黑熊卻天天下田來糟蹋。\n少俠幫忙除掉四頭，今年的收成才保得住。',
+ dg:'熊又來過了，踩倒一大片。',
+ dn:'青稞保住了！自家釀的酒，您帶上。',
+ rw:{exp:350,g:220,it:[['jiu',6]]}}
+});
+for(const n of [
+{id:'ys_touren',loc:'yushu',n:'結古頭人',at:'plaza',look:{rb:'#7a2a2a',hr:'hat',wp:'blade'},q:['q_ys_leopard','q_ys_invite'],lines:['草原上的男兒，馬背上見真章。','三條大江，都從我們這裡起步。']},
+{id:'ys_amu',loc:'yushu',n:'牧帳阿嬤',at:'field',look:{rb:'#3a4a6a',hr:'long',wp:'none'},q:['q_ys_yak'],lines:['夏天搬草場，冬天守火塘。','牦牛身上，什麼都是寶。']},
+{id:'ys_amchi',loc:'yushu',n:'老藏醫',at:'nV2',look:{rb:'#6a4a3a',hr:'white',wp:'bag'},q:['q_ys_cordy'],lines:['蟲草冬天是蟲，夏天是草。','氣急了就慢下來走。']},
+{id:'ys_geshi',loc:'yushu',n:'說唱藝人',at:'nV4',look:{rb:'#8a5a2a',hr:'turban',wp:'fan'},role:'rumor',lines:['格薩爾王的故事，唱三天三夜也唱不完。','你想聽哪一段？']},
+{id:'rk_shangren',loc:'rikaze',n:'宗山商人',at:'plazaL',look:{rb:'#5a4a2a',hr:'hat',wp:'bag'},q:['q_rk_horse'],lines:['往南翻過大山，就是天竺的地界。','氈子、銅器、藏香，樣樣好貨。']},
+{id:'rk_lama',loc:'rikaze',n:'扎什倫布寺僧',at:'nB',look:{rb:'#8a2a2a',hr:'bun',wp:'none'},q:['q_rk_monk','q_rk_sutra'],lines:['金頂照得再亮，也照不進不肯睜眼的人。','轉經須順著日頭走。']},
+{id:'rk_nongfu',loc:'rikaze',n:'青稞農人',at:'eR',look:{rb:'#6a5a4a',hr:'turban',wp:'staff'},q:['q_rk_bear'],lines:['青稞酒要趁熱喝。','天晴搶收，一刻不能誤。']},
+{id:'rk_laoren',loc:'rikaze',n:'甜茶館老人',at:'sq',look:{rb:'#6a6a5a',hr:'white',wp:'none'},role:'rumor',lines:['一壺甜茶，能坐一下午。','遠方來的客，坐下說說外頭的事。']}
+]){NPCS.push(n);NPCN[n.id]=n}
+for(const id of ['yushu','rikaze']){const L=LOCS[id];
+  const n={id:'estate_'+id,loc:id,n:'地產牙人',at:L.kind==='city'?[23,17.5]:[18,14.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,lines:['置產安居，方是長久之計。']};
+  NPCS.push(n);NPCN[n.id]=n}
+
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
   resize();refreshTitle();
@@ -6126,4 +6775,6 @@ async function forgeFree(nm){
   requestAnimationFrame(loop);worldReady();
 })();
 </script>
+
+
 </body></html>
