@@ -2926,8 +2926,12 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.17';
+const GAME_VER='1.19';
 const CHANGELOG=[
+ {v:'1.19',d:'2027/01/01',t:'江南舊約',a:[
+  ['新','江南的委託接成連環任務，西湖橋頭有人久候。']]},
+ {v:'1.18',d:'2027/01/01',t:'襄陽烽煙',a:[
+  ['新','襄陽的委託接成連環任務，城頭有事相待。']]},
  {v:'1.17',d:'2026/12/31',t:'汴水風波',a:[
   ['新','開封的委託接成連環任務，一路上有新的抉擇。']]},
  {v:'1.16',d:'2026/12/30',t:'江湖恩怨',a:[
@@ -7056,6 +7060,232 @@ q_kfc1:{n:'物歸原主',line:'鐵面無私',giver:'kf_butou',to:'kf_caoguan',lv
   back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
 front('kf_caoguan','q_kfa1');front('kf_butou','q_kfa2','q_kfa6a','q_kfa7','q_kfa8');front('kf_alin','q_kfa3','q_kfa4a','q_kfa4b');
 front('kf_seng','q_kfa5');front('kf_shuoshu','q_kfa6b');back('kf_seng','q_kfb1','q_kfb2');back('kf_butou','q_kfc1')}
+
+/* ===== 1.18 襄陽連環任務。主線「漢水烽煙」四處二選一，抉擇記在 G.flags.c_xy1～c_xy4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  xy_tu:{n:'城防草圖',t:'misc',p:0,d:'從水匪身上搜出，換崗時辰標得清清楚楚。'},
+  xy_xin:{n:'北岸來信',t:'misc',p:0,d:'粗紙短箋，開頭寫著「爹」。'},
+  xy_yao:{n:'草藥包',t:'misc',p:0,d:'治老寒腿的藥，軍需官親手包的。'},
+  xy_wen:{n:'修渡文書',t:'misc',p:0,d:'請修渡口棧橋的呈文，按滿了船家手印。'},
+  xy_dao:{n:'守襄刀',t:'wpn',p:1100,atk:19,spd:1,d:'刀柄纏著舊布條，守城老卒用了三十年的刀重新開鋒。'}
+});
+FOES.b_qianhu={n:'北虜千戶',k:'man',hp:2.4,at:1.25,df:1.25,xp:3,g:4,boss:1,rb:'#5a3a2a',wp:'blade',hr:'turban',drop:[['xuming',1]]};
+FOE_NOTE.b_qianhu='弓馬出身，下馬也是一把好手。';
+[
+  {id:'xy_wang',loc:'xiangyang',n:'趙望',at:'nC',look:{rb:'#6a5040',hr:'turban',wp:'blade'},
+    hid:()=>qDone('q_xy_a5')&&(!(qDone('q_xy_a6a')||qDone('q_xy_a6b'))||G.flags.c_xy3===1),
+    lines:['城牆上這些磚，跟我小時候摸過的一樣。','爹喝酒還是那麼急。']},
+  {id:'xy_qianhu',loc:'xiangyang',n:'北虜千戶',at:'nA',look:{rb:'#5a3a2a',hr:'turban',wp:'blade'},
+    hid:()=>qDone('q_xy_a7')&&!qDone('q_xy_a8'),lines:['……']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const XY='漢水烽煙';
+const XY_CONF='信是老朽兒子寫的。十二年前北虜破寨，把他擄了去，如今在那邊當差。老朽以為他早沒了……信上說，大軍月底便到，叫老朽快些出城。';
+Object.assign(QUESTS,{
+q_xy_a1:{n:'熄滅的烽火',line:XY,giver:'xy_xiaowei',lv:5,pre:'q_xy_defend',kind:'kill',tg:'shuifei',cnt:4,
+  off:'壯士，你來得正好。昨夜城外烽火台的火叫人澆熄了，台下有船靠過的痕跡。\n江上那夥水匪近來闊綽得很。你拿下四個，看看是誰在餵他們。',
+  dg:'水匪還沒拿下？烽火台再熄一次，末將擔不起。',
+  dn:'（水匪身上搜出一張草圖。校尉看了一眼，臉色沉下來。）\n城防換崗的時辰，畫得分毫不差。這東西，營裡知道的不超過十個人。',
+  rw:{exp:130,g:80}},
+q_xy_a2:{n:'三十年的老卒',line:XY,giver:'xy_xiaowei',to:'xy_laobing',lv:5,pre:'q_xy_a1',kind:'talk',give:'xy_tu',
+  off:'城上最老的兵，是那位守了三十年的老卒，誰在打聽換崗，他最清楚。\n帶上草圖去問他。客氣些，末將剛從軍時，是他教我站的第一班崗。',
+  dg:'老卒怎麼說？',
+  dn:'（老卒接過草圖，手抖了一下，隨即遞還給你。）「沒見過。老朽眼花了。」\n（他頓了頓。）「渡口的艄公見的人多，你……去問他罷。」',
+  rw:{exp:90}},
+q_xy_a3:{n:'渡口的信',line:XY,giver:'xy_shaogong',lv:5,pre:'q_xy_a2',kind:'item',tg:'jiedu',cnt:2,
+  off:'打聽人？客官，老漢的小孫子叫蘆葦裡的蛇咬了，這會兒哪有心思閒話。\n你若帶兩包解毒散來，老漢知道什麼說什麼。',
+  dg:'解毒散呢？娃兒還燒著。',
+  dn:'（娃兒服了藥，沉沉睡去。）恩人。老漢不瞞你：每月十五，北岸有人遞信過來，收信的是城上那位老卒。老漢不識字，只當是家書。\n這一封，還沒送到他手上。',
+  pick:{f:'c_xy1',q:'艄公把信放在你手裡，等你拿主意。',a:['立刻稟告校尉','先拿去問老卒，給他自首的機會'],
+    re:['軍中的事，老漢不敢攔。只盼校尉老爺手下留情。','那老兄弟守了三十年城，值得你先問他一句。']},
+  rw:{exp:130}},
+q_xy_a4a:{n:'呈信',line:XY,giver:'xy_shaogong',to:'xy_xiaowei',lv:5,pre:'q_xy_a3',br:'c_xy1:1',kind:'talk',give:'xy_xin',
+  off:'客官拿好，快去罷。老漢撐船的手，拿不得這樣的東西。',
+  dg:'信呈給校尉了麼？',
+  dn:'（校尉讀完，閉目良久，命人帶老卒來。老卒沒有辯，跪下就說了。）\n「'+XY_CONF+'草圖……是老朽畫壞丟掉的那張，被人撿了去。」\n校尉低聲道：「先收押。壯士，他只肯跟你說話。」',
+  rw:{exp:180,g:100}},
+q_xy_a4b:{n:'城牆根下',line:XY,giver:'xy_shaogong',to:'xy_laobing',lv:5,pre:'q_xy_a3',br:'c_xy1:2',kind:'talk',give:'xy_xin',
+  off:'客官拿好。見了他，替老漢帶句話：信晚了一天，不是老漢的錯。',
+  dg:'信給他了麼？',
+  dn:'（老卒看完信，在城牆根下坐了很久。）\n「'+XY_CONF+'那張草圖，是老朽畫來想回信勸他別打這段牆的……沒敢寄，丟了。」\n（他扶著牆站起來。）「老朽自己去同校尉說。」',
+  rw:{exp:180,g:100}},
+q_xy_a5:{n:'蘆葦路',line:XY,giver:'xy_laobing',lv:6,pre:['q_xy_a4a','q_xy_a4b'],kind:'kill',tg:'dushe',cnt:3,
+  off:F=>(F.c_xy1===1?'（老卒隔著柵欄抓住你的袖子。）':'（老卒把你拉到僻靜處。）')+'信末還有一行：今夜渡口，他要見我一面。老朽這副樣子去不得。\n蘆葦裡毒蛇多，你替我先清一條路出來。',
+  dg:'路清出來了麼？天要黑了。',
+  dn:'（老卒望著江面。）那孩子叫趙望。他若真是來探城的虛實……\n壯士，你怎麼打算？老朽不敢替他求情。',
+  pick:{f:'c_xy2',q:'今夜渡口之約，你打算怎麼赴？',a:['暗中知會校尉，伏兵以待','獨自赴約，先聽他說什麼'],
+    re:['（老卒閉上眼。）軍法如山，老朽明白。','（老卒緊緊握了握你的手。）好孩子……多謝你。']},
+  rw:{exp:160}},
+q_xy_a6a:{n:'伏兵之夜',line:XY,giver:'xy_xiaowei',to:'xy_wang',lv:6,pre:'q_xy_a5',br:'c_xy2:1',kind:'talk',
+  off:'末將帶二十名弓手伏在蘆葦裡。你走前頭，他若拔刀，你便退開。',
+  dg:'人在渡口。去會他。',
+  dn:'（趙望看見四面火把，慘然一笑，解下刀丟在地上。）\n「我若是來詐城的，會一個人來麼？北邊那千戶要趁月黑燒你們的軍糧，內應就是江上那夥水匪。我拚死過江，就為說這幾句。」',
+  pick:{f:'c_xy3',who:'守城校尉',q:'（校尉遲疑著看向你。）「壯士，這人……是留是放？」',a:['讓他進城投誠，當面指認敵旗','放他回北營，做城裡的耳目'],
+    re:['趙望：「十二年了，我想回家。就算要砍頭，也砍在自家城下。」','趙望撿起刀：「好。替我告訴爹……等仗打完。」']},
+  rw:{exp:200,g:100}},
+q_xy_a6b:{n:'渡口夜話',line:XY,giver:'xy_laobing',to:'xy_wang',lv:6,pre:'q_xy_a5',br:'c_xy2:2',kind:'talk',
+  off:'他在渡口等。你就說……就說爹腿腳不好，走不到江邊了。',
+  dg:'他還在渡口麼？',
+  dn:'（趙望聽完，半晌沒說話。）「爹還喝那種劣酒麼？」\n（他抹了把臉。）「聽好：千戶要趁月黑燒你們的軍糧，內應是江上那夥水匪。我過江一趟不容易，只能說一次。」',
+  pick:{f:'c_xy3',q:'趙望望著城頭的燈火。',a:['跟我進城，向校尉投誠','你回北營去，做城裡的耳目'],
+    re:['「十二年了，我想回家。就算要砍頭，也砍在自家城下。」','「好。替我告訴爹……等仗打完。」']},
+  rw:{exp:200,g:100}},
+q_xy_a7:{n:'護糧',line:XY,giver:'xy_junxu',lv:7,pre:['q_xy_a6a','q_xy_a6b'],kind:'kill',tg:'shuifei',cnt:5,
+  off:'校尉都同我說了。軍糧若燒了，這城不用打就破了。\n火油我有法子防，水匪那幾個內應得你去拔。五個。',
+  dg:'內應沒清完，糧倉今夜就有人值守到天亮。',
+  dn:'好！糧倉保住了。\n（城頭忽然鑼聲大作。）壯士快去——千戶親自帶死士爬城了！',
+  rw:{exp:220,g:120,it:[['huichun',2]]}},
+q_xy_a8:{n:'城頭血戰',dnwho:'',line:XY,giver:'xy_xiaowei',to:'xy_qianhu',lv:8,pre:'q_xy_a7',kind:'talk',
+  off:F=>(F.c_xy3===1?'趙望在城樓上認出了千戶的旗號，就在南牆。':'北營亮起三盞紅燈，是趙望的暗號：千戶在南牆。')+'\n末將要守住城門，南牆交給你。',
+  dg:'南牆！快！',
+  fight:{tg:'b_qianhu',lv:8,say:F=>'千戶：「襄陽城裡沒人了麼，派個跑江湖的來送死！」'+(F.c_xy3===2?'\n「有人通風報信……回去我挨個剝皮查！」':'')},
+  dn:F=>'（千戶倒下，死士們拋了兵器。城下火把漸漸退去。）\n俘虜跪了一地，有幾個還是半大的孩子。'+(F.c_xy3===2?'校尉低聲道：「趙望還在北營，這些人裡有沒有見過他接應的？」':''),
+  pick:{f:'c_xy4',who:'守城校尉',q:'「壯士，這城有一半是你守下的。俘虜如何處置？」',a:['放他們回去傳話：襄陽不殺降','扣下俘虜，換回被擄的百姓'],
+    re:['「放人！讓北邊的爹娘知道，他們的兒子是活著回去的。」','「好。修書北營：一個換三個，少一個都不成。」']},
+  rw:{exp:420,g:220}},
+q_xy_a9:{n:'敬城下一碗',line:XY,giver:'xy_laobing',lv:8,pre:'q_xy_a8',kind:'item',tg:'jiu',cnt:3,
+  off:F=>(F.c_xy1===1?'（老卒出了牢門，人瘦了一圈。）':'（老卒的頭髮又白了些。）')+'仗打完了。老朽想去城牆根下敬一回酒。\n三壺：一壺給舊日同袍，一壺給這回沒下城的弟兄，還有一壺……你陪老朽喝。',
+  dg:'三壺酒，一壺都不能少。',
+  dn:F=>(F.c_xy3===1?'趙望戴著枷在城上修磚，收工時父子倆並肩坐著，誰也不說話。':(F.c_xy4===2?'換俘那日，趙望混在百姓裡過了江，老卒認了三遍才敢認。':'北岸再沒有信來。每月十五，老卒還是到渡口坐一個時辰。'))+'\n'+
+    (F.c_xy2===1?'老卒說：「那晚的伏兵，老朽不怪你。」':'老卒說：「那晚你一個人去，老朽記一輩子。」')+'\n'+
+    (F.c_xy4===1?'三個月後，北邊有個老婦人託船家捎來一雙布鞋，沒有留名。':'被擄的百姓回來那天，城門口哭成一片。')+
+    '\n他解下腰間舊刀，重新磨過，雙手遞給你。「守城用不著了。走江湖帶著。」',
+  rw:{exp:420,g:180,it:[['xy_dao',1]],fl:'xy_done'}},
+/* 支線：軍需藥材之後 */
+q_xy_b1:{n:'藥田',line:'軍中藥田',giver:'xy_junxu',lv:5,pre:'q_xy_supply',kind:'kill',tg:'yezhu',cnt:4,
+  off:'城外營裡自種的那幾畝藥田，叫野豬拱了一半。再拱下去，傷兵連草藥都沒得敷。',
+  dg:'野豬還在藥田裡打滾呢。',dn:'藥田保住了。這些自家收的藥，你帶在路上用。',rw:{exp:110,g:90,it:[['jinchuang',3]]}},
+q_xy_b2:{n:'老寒腿',line:'軍中藥田',giver:'xy_junxu',to:'xy_laobing',lv:5,pre:'q_xy_b1',kind:'talk',give:'xy_yao',
+  off:'城上那位老卒的腿，一到陰天就走不動路，又不肯來領藥。你替我送上去。',
+  dg:'藥送到了麼？',dn:'那管軍需的小子還記得老朽的腿？……替老朽謝他。這幾粒丹藥是舊年攢的，給你。',rw:{exp:90,it:[['huanling',2]]}},
+/* 支線：漢水鼉禍之後 */
+q_xy_c1:{n:'修渡文書',line:'漢水渡口',giver:'xy_shaogong',to:'xy_xiaowei',lv:6,pre:'q_xy_han',kind:'talk',give:'xy_wen',
+  off:'鼉龍是除了，棧橋也叫牠們撞爛了。船家們湊了一紙呈文，你面子大，替我們遞給校尉。',
+  dg:'呈文遞上去沒有？',dn:'軍中也靠這渡口運糧，末將準了。木料三日內送到。',rw:{exp:100,g:80}},
+q_xy_c2:{n:'新棧橋',line:'漢水渡口',giver:'xy_xiaowei',to:'xy_shaogong',lv:6,pre:'q_xy_c1',kind:'talk',
+  off:'替末將告訴艄公：木料已裝車，叫他備好人手。',
+  dg:'話帶到渡口了麼？',dn:'好！客官往後過江，坐老漢的船，一文不收。這是打撈鼉龍時撿的珠子，您拿去。',rw:{exp:100,it:[['pearl',1]]}},
+/* 支線：老卒祭友之後 */
+q_xy_d1:{n:'亂葬崗',line:'城下舊塚',giver:'xy_laobing',lv:6,pre:'q_xy_old',kind:'kill',tg:'yuanhou',cnt:3,
+  off:'城西亂葬崗上埋著老朽的同袍。近來惡猿把墳刨得不成樣子，老朽趕不動牠們。',
+  dg:'那些畜生還在刨墳麼？',dn:'好，好。老朽明日去添幾鏟土。你是個肯替死人著想的。',rw:{exp:160,g:80,it:[['huichun',2]]}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('xy_xiaowei','q_xy_a1','q_xy_a2','q_xy_a6a','q_xy_a8');front('xy_shaogong','q_xy_a3','q_xy_a4a','q_xy_a4b');
+front('xy_laobing','q_xy_a5','q_xy_a6b','q_xy_a9');front('xy_junxu','q_xy_a7');
+back('xy_junxu','q_xy_b1','q_xy_b2');back('xy_shaogong','q_xy_c1');back('xy_xiaowei','q_xy_c2');back('xy_laobing','q_xy_d1')}
+
+/* ===== 1.19 江南連環任務。主線「斷橋舊約」（杭州）四處二選一，抉擇記在 G.flags.c_jn1～c_jn4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  jn_pa:{n:'茶花繡帕',t:'misc',p:0,d:'帕角繡著一朵白茶花，針腳細密。'},
+  jn_xin:{n:'塔下口信',t:'misc',p:0,d:'守塔老人口述、託你帶到府衙的幾句話。'},
+  jn_zhuang:{n:'血字狀紙',t:'misc',p:0,d:'一字一字寫得極工整，末尾按著指印。'},
+  jn_cha:{n:'頭道新茶',t:'misc',p:0,d:'茶山重新開採後的第一籠。'},
+  jn_sui:{n:'琴穗',t:'misc',p:0,d:'月白色的舊琴穗，洗得發軟。'},
+  jn_ji:{n:'太湖圖記',t:'misc',p:0,d:'船娘口述、墨跡未乾的水道圖。'},
+  jn_he:{n:'點心食盒',t:'misc',p:0,d:'三丁包、千層油糕，熱騰騰的。'},
+  jn_san:{n:'斷橋傘劍',t:'wpn',p:1100,atk:18,spd:3,d:'油紙傘柄中藏著一口薄刃，出手無聲。'}
+});
+FOES.b_jiaotou={n:'王府教頭',k:'man',hp:2.4,at:1.25,df:1.25,xp:3,g:4,boss:1,rb:'#2f3f3a',wp:'staff',hr:'bun',drop:[['xuming',1]]};
+FOE_NOTE.b_jiaotou='一條齊眉棍使得潑水不進。';
+[
+  {id:'hz_aluo',loc:'hangzhou',n:'阿蘿',at:'eR',look:{rb:'#4a5a6a',hr:'long',wp:'blade',sc:.93},
+    hid:()=>((qDone('q_jn_a3')&&G.flags.c_jn1===1)||qDone('q_jn_a4a')||qDone('q_jn_a4b'))&&!(qDone('q_jn_a6a')||qDone('q_jn_a6b')),lines:['塔裡很靜。靜得讓人想起茶山的早晨。','別告訴他我瘦了。']},
+  {id:'hz_wang',loc:'hangzhou',n:'王員外',at:'nC',look:{rb:'#6a2a3a',hr:'hat',wp:'fan'},
+    hid:()=>qDone('q_jn_a7')&&!qDone('q_jn_a8'),lines:['西湖邊的茶山，十座有七座姓王。']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const JN='斷橋舊約';
+const JN_STORY='「我爹娘守著三畝茶山。王員外拿一張假地契來收，我爹不肯，叫他家的人打死在茶樹下。告官，那官收了銀子，反說我爹偷茶。\n蘇堤上死的那兩個官，是我殺的。」';
+Object.assign(QUESTS,{
+q_jn_a1:{n:'橋上等人',line:JN,giver:'hz_shusheng',to:'hz_chuanjia',lv:6,pre:'q_hz_pirate',kind:'talk',give:'jn_pa',
+  off:'少俠，冒昧了。小生在這斷橋上等一位姑娘，等了九十三天。\n她叫阿蘿，採茶為生，那日說好在橋頭相見，卻再沒來。她留下過一方繡帕。畫舫的老船家載過的人多，煩你替小生問一問。',
+  dg:'船家可認得這帕子？',
+  dn:'（船家看見繡帕，把櫓放下了。）認得。三個月前一個雨夜，老漢載她到蘇堤。上船時，她袖子上全是血，卻不是她的。\n客官，這事……你當真要打聽？',
+  rw:{exp:150,g:80}},
+q_jn_a2:{n:'搜山的人',line:JN,giver:'hz_chuanjia',lv:6,pre:'q_jn_a1',kind:'kill',tg:'shanzei',cnt:4,
+  off:'打聽她的不止你一個。城外有夥人扮作山賊，逢人便問一個採茶姑娘。\n你先打發四個，看看是誰家養的。',
+  dg:'那夥扮山賊的還在城外晃呢。',
+  dn:'（賊人懷裡掉出一塊木牌：王府護院。）\n王員外……西湖邊的茶山一多半是他的。老漢只告訴你一句：那姑娘最後是往雷峰塔去的。',
+  rw:{exp:170,g:90}},
+q_jn_a3:{n:'塔下的燈',line:JN,giver:'hz_shouta',lv:6,pre:'q_jn_a2',kind:'item',tg:'jinchuang',cnt:3,
+  off:'（老人打量你許久。）老朽守塔一輩子，塔下的事不想多說。\n不過……若有人肯帶三包金創藥來，老朽也許能說上兩句。',
+  dg:'藥呢？三包。傷口可不等人。',
+  dn:'（老人接過藥，壓低嗓子。）她在塔裡。傷了肩，燒了好幾回。老朽老了，護不住她多久。\n你是來幫她的，還是來拿她的，老朽看不出來。',
+  pick:{f:'c_jn1',q:'老人盯著你的眼睛，等你開口。',a:['讓我見她，聽她把話說完','先知會巡捕，請官府暗中看護'],
+    re:['……好。老朽領你進去。你若騙我，老朽這把骨頭也要同你拚了。','官府？唉。那巡捕倒是個還睡得著覺的人。你去問他，別說塔字。']},
+  rw:{exp:180}},
+q_jn_a4a:{n:'塔中人',line:JN,giver:'hz_shouta',to:'hz_aluo',lv:6,pre:'q_jn_a3',br:'c_jn1:1',kind:'talk',
+  off:'進去罷。輕些，她睡得淺，手邊有刀。',
+  dg:'她在等你。',
+  dn:'（阿蘿握著刀聽你說完書生的事，刀尖慢慢垂下。）\n'+JN_STORY+'\n她抬起頭：「他等的那個人，手上沒有血。」',
+  rw:{exp:230,g:100}},
+q_jn_a4b:{n:'三天',line:JN,giver:'hz_shouta',to:'hz_xunbu',lv:6,pre:'q_jn_a3',br:'c_jn1:2',kind:'talk',give:'jn_xin',
+  off:'替老朽帶幾句話給巡捕：有個人冤了三個月，問他敢不敢聽。',
+  dg:'話帶到沒有？',
+  dn:'（巡捕聽完，把帽子摘下來放在桌上。）「王家茶山的案子，我親眼看著大人壓下去的。」\n「我裝作沒聽見三天。三天裡拿得出真地契，我替她翻案；拿不出，我只能拿人。你去見她罷。」',
+  rw:{exp:230,g:100}},
+q_jn_a5:{n:'重金買命',line:JN,giver:'hz_aluo',lv:7,pre:['q_jn_a4a','q_jn_a4b'],kind:'kill',tg:'cike',cnt:3,
+  off:'王員外知道我沒死，花重金請了刺客。他們這兩夜就在塔外。\n我的肩抬不起來。你替我擋三個。',
+  dg:'外頭還有腳步聲。',
+  dn:'（阿蘿聽完塔外的動靜，默默擦刀。）「真地契在王府帳房。等肩好了，我自己去取——連他的命一起。」\n刀面映著她的眼睛。',
+  pick:{f:'c_jn2',q:'你怎麼勸她？',a:['別再殺人了，把冤屈交給公堂','你先走遠，這筆帳我替你討'],
+    re:['（良久。）「公堂害過我一次。……好，我再信一次。是為了橋上那個人。」','「你同我非親非故。」她把刀收進鞘裡。「這條命，記你一筆。」']},
+  rw:{exp:260,g:120}},
+q_jn_a6a:{n:'血字狀紙',line:JN,giver:'hz_aluo',to:'hz_xunbu',lv:7,pre:'q_jn_a5',br:'c_jn2:1',kind:'talk',give:'jn_zhuang',
+  off:'狀紙我寫好了。殺人的事，我一個字沒瞞。你替我遞進去。',
+  dg:'狀紙遞了麼？',
+  dn:'（巡捕讀到一半，停了很久。）「她連自己的罪都寫了……」\n「人我親自去接，押在後堂，誰也碰不得。可要定王員外的罪，還缺那張真地契。龍井茶莊的掌櫃同王家打了半輩子交道，問他。」',
+  rw:{exp:240,g:100}},
+q_jn_a6b:{n:'夜航',line:JN,giver:'hz_aluo',to:'hz_chuanjia',lv:7,pre:'q_jn_a5',br:'c_jn2:2',kind:'talk',
+  off:'走之前，替我問老船家：今夜的船，還能不能出城。',
+  dg:'船家怎麼說？',
+  dn:'（船家二話不說解了纜。）「老漢載她來，自然載她走。」\n「臨行她說了：真地契能還她爹清白。龍井茶莊的掌櫃同王家打了半輩子交道，問他準沒錯。」',
+  rw:{exp:240,g:100}},
+q_jn_a7:{n:'帳房裡的真契',line:JN,giver:'hz_zhanggui',lv:7,pre:['q_jn_a6a','q_jn_a6b'],kind:'kill',tg:'yanxiao',cnt:4,
+  off:'王員外要把帳房的舊紙連夜運出城燒掉，押車的是他雇的私鹽梟。\n截下那輛車。老朽這半輩子受他的氣，也該出一口了。',
+  dg:'車還沒截下來？燒了可就什麼都沒了。',
+  dn:'（車底油布包裡，泛黃的紙上蓋著前朝官印。）\n是真契！不止她一家——這裡頭有四十七戶茶農的地。',
+  pick:{f:'c_jn3',q:'四十七張地契在手。你打算交給誰？',a:['呈給巡撫衙門，依法追還','當面交還茶農，讓他們自己去討'],
+    re:['掌櫃點頭：「穩妥。只是衙門的秤，你得替他們盯著。」','掌櫃嘆道：「四十七戶拿著契上門，王家的門怕是要擠破了。」']},
+  rw:{exp:300,g:150,it:[['huichun',2]]}},
+q_jn_a8:{n:'王府門前',dnwho:'',line:JN,giver:'hz_zhanggui',to:'hz_wang',lv:8,pre:'q_jn_a7',kind:'talk',
+  off:F=>(F.c_jn3===2?'茶農們拿著地契堵在王府門外，他叫教頭掄棍子打人了。':'巡撫的批文三日後才到，王員外正收拾細軟要跑。')+'\n少俠，攔住他。',
+  dg:'快去王府門前。',
+  fight:{tg:'b_jiaotou',lv:8,say:F=>'王員外：「一個採茶丫頭，值得你們這般拚命？教頭，打出去！」'+(F.c_jn3===2?'\n茶農舉著鋤頭圍了上來。':'')},
+  dn:F=>'（教頭棍斷人倒。王員外癱在石階上，嘴裡只會說「地還給他們」。）\n'+(F.c_jn2===1?'巡捕押他下堂時，後堂的阿蘿隔著窗看了一眼，沒有說話。':'遠處湖面有一葉小舟停了停，又划遠了。')+'\n塵埃落定，還剩一件事：橋上那個人，仍在等。',
+  pick:{f:'c_jn4',who:'龍井茶莊掌櫃',q:'「那書生若問起來，蘇堤上的事……你告訴他多少？」',a:['全告訴他，讓他自己決定等不等','只說她受了冤屈，別的不提'],
+    re:['「也是。瞞著一個人等，比叫他知道更苦。」','「也是。有些事，不知道的人睡得安穩些。」']},
+  rw:{exp:440,g:250}},
+q_jn_a9:{n:'一籠新茶',line:JN,giver:'hz_zhanggui',to:'hz_shusheng',lv:8,pre:'q_jn_a8',kind:'talk',give:'jn_cha',
+  off:'茶山今春頭一籠茶，是她家那三畝出的。你替老朽送到橋上去，順便……把該說的說了。',
+  dg:'茶要涼了。',
+  dn:F=>(F.c_jn4===1?'（書生聽完，捧著茶在橋上站了一夜。）天亮時他說：「她手上有血，那是因為沒有人肯替她伸手。小生等。」':'（書生聽完，長長鬆了一口氣。）「清白就好。」他望著湖水，沒有再追問。')+'\n'+
+    (F.c_jn2===1?'秋審判下來：刺配三千里，遇赦可還。書生收拾了書箱，說配所也缺個教書先生。':'來年清明，橋頭多了一方繡帕壓著的新茶。書生看了很久，笑著收進懷裡。')+'\n'+
+    (F.c_jn1===1?'守塔老人托他帶話：那盞燈，還給你留著。':'巡捕因辦結舊案升了一級，逢人只說是運氣。')+
+    '\n他把常年帶在身邊的那把舊傘遞給你：「她留下的。傘裡的東西，小生用不來。」',
+  rw:{exp:440,g:200,it:[['jn_san',1]],fl:'jn_done'}},
+/* 支線：廣陵遺音之後（姑蘇、揚州） */
+q_jn_b1:{n:'一束琴穗',line:'廣陵遺音',giver:'gusu_boss',to:'yz_qinniang',lv:5,pre:'q_yz_qin',kind:'talk',give:'jn_sui',
+  off:'那卷譜子，我看了三夜。琴是早賣了，這束穗子倒還在。少俠若回揚州，替我還給她。',
+  dg:'穗子交給她了麼？',
+  dn:'（琴娘把穗子繫上琴軫，撥了兩聲。）「她還留著……」\n這幾枚丹藥是往年客人所贈，妾身用不上。',rw:{exp:140,g:80,it:[['huanling',2]]}},
+/* 支線：翻江龍之後 */
+q_jn_c1:{n:'水道清圖',line:'太湖水路',giver:'gusu_boat',lv:5,pre:'q_b_fanjiang',kind:'kill',tg:'tuolong',cnt:3,
+  off:'翻江龍是沒了，水道裡的鼉龍倒肥了。客官替我清三條，我把太湖的水路畫給人看。',
+  dg:'鼉龍還在翻船哩。',dn:'清靜了！我唱著說，你記著畫……罷了，我自己畫好啦。',rw:{exp:150,g:100}},
+q_jn_c2:{n:'太湖圖記',line:'太湖水路',giver:'gusu_boat',to:'gusu_ru',lv:5,pre:'q_jn_c1',kind:'talk',give:'jn_ji',
+  off:'城門邊那位書生一直想寫太湖，卻暈船。這圖送他，省得他瞎編。',
+  dg:'圖給書生了麼？',dn:'妙極！有此圖，小生的《太湖記》便成了。這本祖傳的劍訣摘抄於我無用，贈與少俠——啊，只有幾粒藥是有用的。',rw:{exp:130,it:[['huichun',2]]}},
+/* 支線：早茶缺葉之後 */
+q_jn_d1:{n:'一盒點心',line:'揚州早茶',giver:'yz_chushi',to:'yz_qiqi',lv:5,pre:'q_yz_tea',kind:'talk',give:'jn_he',
+  off:'漆器坊的老匠一做活就忘了吃飯，三天沒來我鋪子了。煩你送盒點心去。',
+  dg:'趁熱送去。',dn:'哎呀，又叫他惦記了。（老匠吃得滿嘴油。）跑腿不能白跑，這點工錢拿著。',rw:{exp:110,g:160}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('hz_shusheng','q_jn_a1');front('hz_chuanjia','q_jn_a2');front('hz_shouta','q_jn_a3','q_jn_a4a','q_jn_a4b');
+front('hz_aluo','q_jn_a5','q_jn_a6a','q_jn_a6b');front('hz_zhanggui','q_jn_a7','q_jn_a8','q_jn_a9');
+back('gusu_boss','q_jn_b1');back('gusu_boat','q_jn_c1','q_jn_c2');back('yz_chushi','q_jn_d1')}
 
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
