@@ -742,7 +742,7 @@ Object.assign(ITEMS,{
 const QDEF_DG='事尚未畢，少俠且去辦理。',QDEF_DN='辛苦少俠了，這是答應的酬謝，還請收下。';
 const QUESTS={
 /* 主線與新手 */
-m_bandit:{n:'剪除山賊',giver:'cunzhang',lv:1,kind:'kill',tg:'shanzei',cnt:3,off:'少俠留步！近日後山有山賊出沒，劫掠行旅，村中子弟無力禦之。君若有膽，可為吾除三賊，必有重謝。\n（山賊與野狼常在村外野地遊蕩，走近即可交手。）',dg:'山賊猶在村外，少俠宜小心。',dn:'少俠神勇！村人感念不盡。鐵劍一柄、盤纏若干，聊表寸心，另贈路引一紙。\n江湖廣大，少俠既有此身手，不妨往洛陽一行，見見世面。',rw:{exp:40,g:60,it:[['iron_sword',1],['luyin',1]]}},
+m_bandit:{n:'剪除山賊',giver:'cunzhang',lv:1,kind:'kill',tg:'shanzei',cnt:3,off:'少俠留步！近日後山有山賊出沒，劫掠行旅，村中子弟無力禦之。君若有膽，可為吾除三賊，必有重謝。\n（山賊與野狼常在村外野地遊蕩，走近即可交手。）\n出村往各處，關卡都要查驗路引。替村裡除了賊，老朽便替你開一紙。',dg:'山賊猶在村外，少俠宜小心。',dn:'少俠神勇！村人感念不盡。鐵劍一柄、盤纏若干，聊表寸心，另贈路引一紙。\n江湖廣大，少俠既有此身手，不妨往洛陽一行，見見世面。',rw:{exp:40,g:60,it:[['iron_sword',1],['luyin',1]],sys:'【得江湖路引】各地關卡放行，從此可往四方城鎮。'}},
 m_wine:{n:'贈酒老丐',giver:'laogai',lv:1,kind:'item',tg:'jiu',cnt:1,off:'咳咳……老叫花三日未沾滴酒，骨頭都發酸了。少俠若肯贈我一壺烈酒（村中酒家有售），老叫花有一本破書相贈。',dg:'酒呢？老叫花口乾得緊。',dn:'痛快！此酒下肚，筋骨俱活。這本《引氣歸元訣》乃吐納小術，你且收下，閒時研讀，可療傷復氣。',rw:{exp:20,g:0,it:[['m_guiyuan',1]]}},
 m_smith:{n:'皮甲之託',giver:'tiejiang',lv:1,kind:'item',tg:'langpi',cnt:3,off:'老漢鐵鋪缺些狼皮縫製護具。村外野狼甚多，少俠若能取三張狼皮來，老漢便以一副皮甲相贈。',dg:'狼皮還沒湊齊麼？',dn:'好皮子！老漢這就替你縫一副皮甲，穿上它，刀劍也傷不得你幾分。',rw:{exp:25,g:0,it:[['pi_jia',1]]}},
 q_b_heifeng:{n:'黑風寨主',giver:'cunzhang',lv:3,pre:'m_bandit',kind:'kill',tg:'b_heifeng',cnt:1,reg:'zhongyuan',flv:4,off:'少俠，賊首「黑風寨主」仍盤踞在村外，若不除之，終是後患。此人武功不弱，少俠須備足傷藥，再去會他。',dg:'黑風寨主還在村外游蕩，萬萬小心。',dn:'黑風寨主伏誅，村人拍手稱快！這柄青鋒劍乃祖傳之物，願贈少俠。',rw:{exp:180,g:150,it:[['qingfeng',1]]}},
@@ -1512,12 +1512,18 @@ function unstick(){
   const s=freeSpot(p.x,p.y,ax,ay);p.x=s.x;p.y=s.y;
 }
 function tryMove(dx,dy){const p=G.p;if(dx&&!blocked(p.x+dx,p.y))p.x+=dx;if(dy&&!blocked(p.x,p.y+dy))p.y+=dy}
+/* 江湖路引：村長沒給之前，只能在落霞村一帶走動。到過別處的舊存檔不受限 */
+const PASS_R=180;
+const noPass=()=>!!G.p&&!qDone('m_bandit')&&!cnt('luyin')&&!Object.keys(G.vis||{}).some(k=>k!=='luoxia'&&!isTut(k));
 function updatePlayer(dt){
-  const p=G.p,a=axis(),mv=a.x||a.y;
+  const p=G.p,a=axis(),mv=a.x||a.y,px=p.x,py=p.y;
   if(G.mode==='over'&&((G.stuckT=(G.stuckT||0)-dt)<=0)){G.stuckT=.5;if(blocked(p.x,p.y)){unstick();toast('足下無路，移至近處')}} /* 萬一卡進水裡，自動脫困 */
   let sp=G.mode==='over'?100:118;if(G.mode==='over')sp*=Math.max(.35,TSPD[owT(p.x,p.y)]||1);if(mountOn())sp*=MOUNT.mul; /* 坐騎 */
   const rm=runMul(dt,mv);sp*=rm; /* 輕功疾行 */
   if(mv){tryMove(a.x*sp*dt,0);tryMove(0,a.y*sp*dt);p.fx=a.x;p.fy=a.y;if(a.x)p.dir=a.x>0?1:-1;WALK+=dt*(rm>1?1.6:1)}
+  G.passT=(G.passT||0)-dt;
+  if(mv&&G.mode==='over'&&noPass()){const m=locXY('luoxia'),d=dist(p.x,p.y,m.x,m.y);
+    if(d>PASS_R&&d>dist(px,py,m.x,m.y)){p.x=px;p.y=py;if(G.passT<=0){G.passT=2.5;toast('前方有關卡：沒有路引，不得遠行。先回落霞村找村長。')}}}
   const s=stat();p.hp=Math.min(s.mhp,p.hp+dt*s.mhp*.01);p.mp=Math.min(s.mmp,p.mp+(RUN.act?0:dt*s.mmp*.02));
   G.play+=dt;return mv;
 }
@@ -1562,13 +1568,15 @@ function wanderMove(w,dt,d,nearTown){
 }
 function updateWander(dt){
   const p=G.p;SAFE=Math.max(0,SAFE-dt);SPAWNT-=dt;
-  let nearTown=false;for(const id in LOCS){const m=locXY(id);if(dist(p.x,p.y,m.x,m.y)<80){nearTown=true;break}}
+  /* 沒路引時活動圈小，城鎮又密：安全距離收窄，怪只生在圈內，新手才找得到山賊 */
+  const shut=noPass(),TR=shut?45:80,pm=shut?locXY('luoxia'):null;
+  let nearTown=false;for(const id in LOCS){const m=locXY(id);if(dist(p.x,p.y,m.x,m.y)<TR){nearTown=true;break}}
   const bq=bossWanted();
   if(bq&&!WANDER.some(w=>w.boss)&&SPAWNT<=0){for(let k=0;k<14;k++){const a=rnd(0,6.28),d=rnd(150,300),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d;
     if(!blocked(x,y)&&regionAtPx(x,y)===bq.reg){WANDER.push({x,y,foe:bq.tg,lv:bq.flv||REG[bq.reg].lv+2,boss:1,vx:0,vy:0,ph:rnd(0,6),tm:0});toast('遠處似有大敵氣息……');SPAWNT=4;break}}}
   if(!nearTown&&WANDER.filter(w=>!w.boss).length<wxFoeMax()&&SPAWNT<=0){
-    const a=rnd(0,6.28),d=rnd(150,330),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d,t=owT(x,y);
-    if(t&&t!==5&&t!==7){const r=regionAtPx(x,y),f=REG[r].foes;if(f&&f.length){WANDER.push({x,y,foe:spawnPick(f),lv:foeLevel(r)+wxFoeBonus(),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=wxSpawnT()}}}
+    const a=rnd(0,6.28),d=shut?rnd(80,200):rnd(150,330),x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d,t=owT(x,y);
+    if(t&&t!==5&&t!==7&&!(shut&&(dist(x,y,pm.x,pm.y)>PASS_R||Object.keys(LOCS).some(i=>{const q=locXY(i);return dist(x,y,q.x,q.y)<TR})))){const r=shut?'zhongyuan':regionAtPx(x,y),f=REG[r].foes; /* 新手圈內只出中原的怪 */if(f&&f.length){WANDER.push({x,y,foe:spawnPick(f),lv:foeLevel(r)+wxFoeBonus(),vx:0,vy:0,ph:rnd(0,6),tm:0});SPAWNT=wxSpawnT()}}}
   for(let i=WANDER.length-1;i>=0;i--){const w=WANDER[i],d=dist(p.x,p.y,w.x,w.y);
     if(d>950&&!w.boss){WANDER.splice(i,1);continue}
     wanderMove(w,dt,d,nearTown);
@@ -1604,7 +1612,7 @@ async function leaveLoc(){
 /* ---- 互動目標 ---- */
 function findTarget(){
   const p=G.p;let best=null,bd=1e9;
-  if(G.mode==='over'){for(const id in LOCS){const m=locXY(id),d=dist(p.x,p.y,m.x,m.y+6);if(d<38&&d<bd){bd=d;best={t:'loc',id,label:'入「'+LOCS[id].n+'」'}}}return best}
+  if(G.mode==='over'){for(const id in LOCS){const m=locXY(id),d=dist(p.x,p.y,m.x,m.y+6);if(d<38&&d<bd){bd=d;best={t:'loc',id,label:'入「'+LOCS[id].n+'」'+(id!=='luoxia'&&noPass()?'（需路引）':'')}}}return best}
   for(const n of S.npcs){if(n.away)continue;const d=dist(p.x,p.y,n.x,n.y);if(d<46&&d<bd){bd=d;best={t:'npc',n,label:'與「'+n.n+'」交談'}}}
   for(const it of S.inter){if(it.type==='chest'&&G.flags[it.flag])continue;const d=dist(p.x,p.y,it.x,it.y);if(d<it.r&&d<bd){bd=d;best={t:'inter',it,label:it.type==='door'?'入「'+it.label+'」':it.type==='chest'?'開啟木箱':it.label}}}
   return best;
@@ -1612,7 +1620,7 @@ function findTarget(){
 async function interact(){
   const tg=findTarget();if(!tg||uiBusy())return;G.busy=true;
   try{
-    if(tg.t==='loc')await enterLoc(tg.id);
+    if(tg.t==='loc'){if(tg.id!=='luoxia'&&noPass())await say('守關兵卒','站住！沒有路引，不得入內。\n（回落霞村找村長，替他辦妥事情，便能領到路引。）');else await enterLoc(tg.id)}
     else if(tg.t==='npc')await npcTalk(tg.n);
     else await useInter(tg.it);
   }catch(e){console.error(e)}
@@ -1636,6 +1644,7 @@ function render(){
     Z=clamp(VH/640,.9,1.3);const vw=VW/Z,vh=VH/Z;setCam(vw,vh,OWW*OWT,OWH*OWT);
     c.setTransform(DPR*Z,0,0,DPR*Z,-CAM.x*DPR*Z,-CAM.y*DPR*Z);
     drawOverworldBase(c,CAM.x,CAM.y,vw,vh,TIME);
+    if(noPass()){const m=locXY('luoxia');c.save();c.strokeStyle='rgba(176,50,43,.55)';c.lineWidth=3;c.setLineDash([12,10]);c.beginPath();c.arc(m.x,m.y,PASS_R+6,0,6.3);c.stroke();c.restore()}
     if(typeof drawPoiMarks==='function')drawPoiMarks(c,CAM.x,CAM.y,vw,vh,TIME);
     const es=WANDER.map(w=>({y:w.y,k:'foe',w}));es.push({y:G.p.y,k:'me'});es.sort((a,b)=>a.y-b.y);es.forEach(e=>drawEnt(c,e));
   }else if(G.mode==='scene'&&S){
@@ -1676,15 +1685,19 @@ function loop(ts){
 const NPCN={};NPCS.forEach(n=>NPCN[n.id]=n);
 const npcName=id=>(NPCN[id]||{n:id}).n;
 const qActive=id=>!!(G.qs[id]&&G.qs[id].st==='active'),qDone=id=>!!(G.qs[id]&&G.qs[id].st==='done');
+/* 連環任務：文字可寫成函式（依抉擇改口）；pre 可為陣列（任一完成即可，兩條路會合）；br:'旗標:1' 限某一選擇 */
+const qTxt=t=>typeof t==='function'?t(G.flags):t;
+const preOk=q=>!q.pre||[].concat(q.pre).some(qDone);
+const brOk=q=>{if(!q.br)return true;const[f,v]=q.br.split(':');return G.flags[f]===+v};
 function canAccept(id){
   const q=QUESTS[id];if(G.qs[id])return false;
-  if(G.p.lv<q.lv)return false;if(q.pre&&!qDone(q.pre))return false;
+  if(G.p.lv<q.lv)return false;if(!preOk(q)||!brOk(q))return false;
   if(q.req&&q.req.slice(0,5)==='sect:'&&G.p.sect!==q.req.slice(5))return false;
   return true;
 }
 function whyNot(id){
   const q=QUESTS[id];if(G.qs[id])return'';
-  if(q.pre&&!qDone(q.pre))return'';
+  if(!preOk(q)||!brOk(q))return'';
   if(G.p.lv<q.lv)return'少俠功力尚淺（需 '+q.lv+' 級），待歷練些時日，再來相談。';
   if(q.req&&G.p.sect!==q.req.slice(5))return'此事唯本門弟子可託。少俠若入我門下，再議不遲。';
   return'';
@@ -1711,8 +1724,12 @@ function qText(id){
   if(q.kind==='item')return'取得'+ITEMS[q.tg].n+'　'+p.have+'/'+p.need;
   if(q.kind==='duel')return'集齊印信　'+p.have+'/'+p.need+(qReady(id)?'（可登論劍臺）':'');
   if(q.kind==='visit'){const v=(G.qs[id]||{}).v||{};return'親赴　'+[].concat(q.tg).map(x=>(v[x]?'✓':'')+LOCS[x].n).join('、')}
-  return'將「'+ITEMS[q.give].n+'」送至　'+npcName(q.to);
+  if(!q.give)return'去找　'+npcName(q.to)+'（'+npcWhere(q.to)+'）';
+  return'將「'+ITEMS[q.give].n+'」送至　'+npcName(q.to)+'（'+npcWhere(q.to)+'）';
 }
+const npcWhere=id=>{const n=NPCN[id];return n&&LOCS[n.loc]?LOCS[n.loc].n:'?'};
+/* 同城裡需要現身／離場的人物，任務狀態一變就更新 */
+function npcRefresh(){if(S&&S.npcs)S.npcs.forEach(n=>{if(n.hid)n.away=wxNpcAway(n)||npcHid(n)})}
 function questLine(){
   if(!G.p)return'';const out=[];
   for(const id in G.qs){if(G.qs[id].st!=='active')continue;out.push('〔'+QUESTS[id].n+'〕'+qText(id));if(out.length>=2)break}
@@ -1731,11 +1748,11 @@ function onKill(foeId){
     if(st.st==='active'&&q.kind==='kill'&&q.tg===foeId&&st.n<q.cnt){st.n++;toast('〔'+q.n+'〕'+st.n+'/'+q.cnt);if(st.n>=q.cnt)toast('目標達成，可回去交付');break}} /* 一次擊敗只算給最早接下的那一件 */
 }
 async function offerQuest(n,id){
-  const q=QUESTS[id],i=await ask(n.n,q.off,['接下此事','容我三思']);
+  const q=QUESTS[id],i=await ask(n.n,qTxt(q.off),['接下此事','容我三思']);
   if(i!==0){await say(n.n,'也罷，少俠若改變心意，再來尋我。');return false}
   G.qs[id]={st:'active',n:0};
   if(q.give){addItem(q.give);toast('得「'+ITEMS[q.give].n+'」')}
-  toast('接下任務：'+q.n);sfx('quest');
+  toast('接下任務：'+q.n);sfx('quest');npcRefresh();
   if(q.kind==='item'&&cnt(q.tg)>=q.cnt)toast('行囊中已備齊所需之物，可直接交付');
   hud();return true;
 }
@@ -1749,10 +1766,18 @@ async function completeQuest(id,n){
     if(r==='lose'){await handleDefeat();return false}
     if(r!=='win')return false;
   }
+  if(q.fight){ /* 劇情戰：打贏才算數，敗走後回來再談即可重試 */
+    if(q.fight.say)await say(n.n,qTxt(q.fight.say));
+    const r=await advFight(q.fight.tg,q.fight.lv);if(r!=='win')return false;
+  }
+  await say(q.dnwho??n.n,qTxt(q.dn)||QDEF_DN);
+  /* 抉擇：先選定、才結案，中途關掉遊戲也不會漏記 */
+  const P=q.pick,sel=P?(await ask(P.who??n.n,qTxt(P.q),Object.assign(P.a.slice(),{guard:1})))+1:0;
   if(q.kind==='item')delItem(q.tg,q.cnt);
   if(q.kind==='talk'&&q.give)delItem(q.give);
-  G.qs[id].st='done';
-  await say(n.n,q.dn||QDEF_DN);
+  if(P)G.flags[P.f]=sel;
+  G.qs[id].st='done';npcRefresh();
+  if(P&&P.re)await say(P.who??n.n,P.re[sel-1]);
   const rw=q.rw||{};
   if(rw.it)for(const[it,k]of rw.it){addItem(it,k);toast('得「'+ITEMS[it].n+'」'+(k>1?'×'+k:''))}
   if(q.seal){addItem('seal_'+q.seal);if(!G.p.seals.includes(q.seal))G.p.seals.push(q.seal);G.flags['trial_'+q.seal]=1;toast('得「'+SECTS[q.seal].n+'印信」')}
@@ -1764,14 +1789,26 @@ async function completeQuest(id,n){
   return true;
 }
 async function chat(n){const i=G.flags['l_'+n.id]|0;G.flags['l_'+n.id]=i+1;await say(n.n,n.lines[i%n.lines.length])}
+/* 做完一步，同一人若有下一步就接著說；下一步在別處則提示去找誰 */
+async function chainNext(n,done){
+  const nx=Object.keys(QUESTS).filter(k=>QUESTS[k].line&&[].concat(QUESTS[k].pre||[]).includes(done)&&canAccept(k));
+  for(const k of nx){const q=QUESTS[k];
+    if(q.giver===n.id){await offerQuest(n,k);return}
+    if(!NPCN[q.giver].hid||NPCN[q.giver].hid()){toast('〔'+q.line+'〕下一步：去找'+npcName(q.giver)+'（'+npcWhere(q.giver)+'）');return}}
+}
 async function npcTalk(n){
   if(n.estate)return estateTalk(n); /* 地產牙人／自宅管家（p23_house.js） */
   if(n.comp)return compTalk(n); /* 同伴（p19_comp.js） */
   if(n.tut)return tutTalk(n); /* 入門指引：守村老叟自成一套對話（p18d_tutstory.js） */
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st!=='active'||(q.to||q.giver)!==n.id)continue;
-    if(q.kind==='talk'||qReady(id)){const ok=await completeQuest(id,n);if(ok||q.kind==='duel')return}}
-  for(const id of(n.q||[]))if(canAccept(id)){await offerQuest(n,id);return}
-  for(const id of(n.q||[]))if(qActive(id)&&QUESTS[id].giver===n.id){await say(n.n,QUESTS[id].dg||QDEF_DG);if(n.role!=='sect')return;break}
+    if(q.kind==='talk'||qReady(id)){const ok=await completeQuest(id,n);if(ok){await chainNext(n,id);return}if(q.kind==='duel'||q.fight)return}}
+  {const av=(n.q||[]).filter(canAccept),sect=n.role==='sect';
+    if(av.length>1||(sect&&av.some(k=>QUESTS[k].line))){
+      const opts=av.map(k=>QUESTS[k].n);if(sect)opts.push('請教本門事務');opts.push('告辭');
+      const i=await ask(n.n,'少俠想談哪一件事？',opts);
+      if(i<av.length)await offerQuest(n,av[i]);else if(sect&&i===av.length)await sectTalk(n);return}
+    if(av.length){await offerQuest(n,av[0]);return}}
+  for(const id of(n.q||[]))if(qActive(id)&&QUESTS[id].giver===n.id){await say(n.n,qTxt(QUESTS[id].dg)||QDEF_DG);if(n.role!=='sect')return;break}
   if(n.role==='sect'){await sectTalk(n);return}
   for(const id of(n.q||[])){const w=whyNot(id);if(w){await say(n.n,w);return}}
   if(n.role==='rumor'){await say(n.n,pick(n.lines));await say('','〔傳聞〕'+pick(RUMORS));return}
@@ -1885,10 +1922,11 @@ function dlg(name,text,choices){
   return new Promise(res=>{
     const box=$('dlg'),nm=$('d-name'),tx=$('d-text'),ch=$('d-ch'),more=$('d-more'),chars=[...text];
     box.hidden=false;nm.textContent=name||'';nm.hidden=!name;ch.innerHTML='';ch.hidden=true;more.hidden=true;tx.textContent='';
-    let i=0,timer=null,done=false;
-    const h={act:()=>{if(!done)fin();else if(!choices)close()},esc:()=>{if(!done)fin()},dig:n=>{if(done&&choices&&choices[n-1]&&!choices[n-1].off)close(n-1)}};
+    let i=0,timer=null,done=false,held=false;
+    const h={act:()=>{if(!done)fin();else if(!choices)close()},esc:()=>{if(!done)fin()},dig:n=>{if(done&&!held&&choices&&choices[n-1]&&!choices[n-1].off)close(n-1)}};
     function fin(){clearInterval(timer);tx.textContent=text;done=true;
-      if(choices){ch.hidden=false;choices.forEach((c,k)=>{const b=document.createElement('button');b.className='btn';b.textContent=(k+1)+'．'+(c.t||c);if(c.off)b.disabled=true;b.onclick=e=>{e.stopPropagation();close(k)};ch.appendChild(b)})}
+      if(choices){ch.hidden=false;choices.forEach((c,k)=>{const b=document.createElement('button');b.className='btn';b.textContent=(k+1)+'．'+(c.t||c);if(c.off)b.disabled=true;b.onclick=e=>{e.stopPropagation();close(k)};ch.appendChild(b)});
+        if(choices.guard){held=true;const bs=[...ch.children];bs.forEach(b=>b.disabled=true);setTimeout(()=>{held=false;bs.forEach(b=>b.disabled=false)},600)}}
       else more.hidden=false}
     function close(v){clearInterval(timer);uiPop(h);box.hidden=true;box.onclick=null;res(v)}
     box.onclick=()=>h.act();uiPush(h);
@@ -1935,7 +1973,9 @@ function openMenu(tab){
   function qBody(){
     const act=Object.keys(G.qs).filter(k=>G.qs[k].st==='active'),dn=Object.keys(G.qs).filter(k=>G.qs[k].st==='done');
     let html='<h3>進行中</h3>';
-    html+=act.length?act.map(k=>{const q=QUESTS[k];return'<div class="item" style="cursor:default"><span><b>'+q.n+'</b>'+(qReady(k)&&q.kind!=='talk'?'　<span class="red">可交付</span>':'')+'<small>'+esc(qText(k))+'　（'+npcName(q.to||q.giver)+'處交付）<br>'+esc(q.off.split('\n')[0])+'</small></span></div>'}).join(''):'<p class="k">暫無任務。多與各地人物交談，頭上有紅色「！」者有事相託。</p>';
+    html+=act.length?act.map(k=>{const q=QUESTS[k];return'<div class="item" style="cursor:default"><span><b>'+q.n+'</b>'+(qReady(k)&&q.kind!=='talk'?'　<span class="red">可交付</span>':'')+(q.line?'　<span class="k">〔'+q.line+'〕</span>':'')+'<small>'+esc(qText(k))+(q.kind==='talk'?'':'　（'+npcName(q.to||q.giver)+'處交付）')+'<br>'+esc(qTxt(q.off).split('\n')[0])+'</small></span></div>'}).join(''):'<p class="k">暫無任務。多與各地人物交談，頭上有紅色「！」者有事相託。</p>';
+    const nx=Object.keys(QUESTS).filter(k=>QUESTS[k].line&&QUESTS[k].pre&&canAccept(k)&&(!NPCN[QUESTS[k].giver].hid||NPCN[QUESTS[k].giver].hid()));
+    if(nx.length)html+='<h3 style="margin-top:12px">可接續</h3>'+nx.map(k=>{const q=QUESTS[k];return'<div class="item" style="cursor:default"><span><b>'+q.n+'</b>　<span class="k">〔'+q.line+'〕</span><small>去找 '+npcName(q.giver)+'（'+npcWhere(q.giver)+'）</small></span></div>'}).join('');
     html+='<h3 style="margin-top:12px">已完成　'+dn.length+'</h3><p class="k">'+(dn.map(k=>QUESTS[k].n).join('、')||'尚無')+'</p>';return html;
   }
   const pos=()=>G.mode==='over'?{x:G.p.x,y:G.p.y}:locXY(isTut(G.loc)?'luoxia':G.loc);
@@ -2886,8 +2926,15 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.15.1';
+const GAME_VER='1.17';
 const CHANGELOG=[
+ {v:'1.17',d:'2026/12/31',t:'汴水風波',a:[
+  ['新','開封的委託接成連環任務，一路上有新的抉擇。']]},
+ {v:'1.16',d:'2026/12/30',t:'江湖恩怨',a:[
+  ['新','落霞村到洛陽一帶的委託接成連環任務，做完一步還有下一步。'],
+  ['新','故事裡會遇上二選一的抉擇，選定便不能反悔。'],
+  ['改','任務頁列出「可接續」的事與該找的人。'],
+  ['改','新入江湖者須先向村長取得路引，才能遠行。']]},
  {v:'1.15.1',d:'2026/12/29',t:'高原之上',a:[
   ['新','新城鎮：玉樹、日喀則，附官道、商舖與新人物。'],
   ['新','新增八件地方委託。']]},
@@ -6756,6 +6803,259 @@ for(const n of [
 for(const id of ['yushu','rikaze']){const L=LOCS[id];
   const n={id:'estate_'+id,loc:id,n:'地產牙人',at:L.kind==='city'?[23,17.5]:[18,14.5],look:{rb:'#6a5a3a',hr:'hat',wp:'none'},estate:1,lines:['置產安居，方是長久之計。']};
   NPCS.push(n);NPCN[n.id]=n}
+
+/* ===== 1.16 連環任務樣板（落霞村～洛陽）主線「黑風餘燼」。四處二選一，選完兩路會合；抉擇記在 G.flags.c_hf1～c_hf4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  hf_dao:{n:'刻紋鋼刀',t:'misc',p:0,d:'黑風寨搜出的好刀，刀鐔下刻著一朵小花。'},
+  hf_gong:{n:'韓六供狀',t:'misc',p:0,d:'歪歪扭扭的幾頁紙，按著一個紅手印。'},
+  hf_tuo:{n:'帳冊抄本',t:'misc',p:0,d:'暗帳的抄本，一筆筆記著刀與銀子。'},
+  hf_yang:{n:'刀樣拓片',t:'misc',p:0,d:'從鋼刀上拓下的紋樣。'},
+  wenxin:{n:'問心刀',t:'wpn',p:900,atk:17,spd:1,d:'落霞村鐵匠重開爐火所鑄，刀脊上鏨著二字：問心。'}
+});
+FOES.b_qiantong={n:'二掌櫃錢通',k:'man',hp:2.3,at:1.2,df:1.2,xp:3,g:4,boss:1,rb:'#6a3a5a',wp:'blade',hr:'bun',drop:[['huichun',1]]};
+FOE_NOTE.b_qiantong='算盤打得精，刀也使得狠。';
+[
+  {id:'han6',loc:'luoxia',n:'韓六',at:'gate',look:{rb:'#54483c',hr:'none',wp:'staff'},hid:()=>qDone('q_hf2')&&!qDone('q_hf4b'),
+    lines:['村長叫我放牛抵過。這日子，比山上踏實多了。','少俠，我娘知道我回來了，哭了一整晚。']},
+  {id:'qiantong',loc:'luoyang',n:'錢通',at:'plaza',look:{rb:'#6a3a5a',hr:'bun',wp:'fan'},hid:()=>(qDone('q_hf7a')||qDone('q_hf7b'))&&!qDone('q_hf8'),
+    lines:['客官面生得很。鋪子裡的事，不勞打聽。']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const HF='黑風餘燼';
+Object.assign(QUESTS,{
+q_hf1:{n:'寨中好刀',line:HF,giver:'cunzhang',to:'tiejiang',lv:3,pre:'q_b_heifeng',kind:'talk',give:'hf_dao',
+  off:'少俠留步。寨主雖死，村裡子弟清點賊巢，竟尋出鋼刀十餘柄。\n老朽活了這把年紀，山賊使的不是柴刀便是鏽鐵，幾時見過這等好鋼？煩你取一柄去，請李鐵匠掌掌眼。',
+  dg:'刀還在你身上，快請李鐵匠瞧瞧。',
+  dn:'……這刀。（老漢摩挲刀脊，良久不語。）\n百煉的好鋼，不是山裡人打得出的。刀鐔底下這朵小花——老漢一時也說不準，你容我想一想。',
+  rw:{exp:60,g:30}},
+q_hf2:{n:'腰牌上的花',line:HF,giver:'tiejiang',lv:3,pre:'q_hf1',kind:'item',tg:'daopu',cnt:2,
+  off:'要認這朵花，一柄刀不夠。餘黨還在野地裡晃蕩，你替老漢取兩塊賊人腰牌來，我比一比紋樣。',
+  dg:'腰牌取來了麼？兩塊才好比對。',
+  dn:'果然。腰牌背後也烙著同一朵花，是牡丹……洛陽的花。\n（老漢壓低了聲音）昨夜牧童說，村口草垛裡藏著個受傷的後生，腰上也掛著這牌子。你去瞧瞧，莫要聲張。',
+  rw:{exp:80,g:40}},
+q_hf3:{n:'草垛裡的人',line:HF,giver:'han6',lv:3,pre:'q_hf2',kind:'item',tg:'jinchuang',cnt:1,
+  off:'別、別動手！我叫韓六……在寨裡燒過飯、放過哨，可我沒殺過人！\n我腿傷走不動了。你若肯給我一包金創藥，我知道的全告訴你。',
+  dg:'藥……有金創藥麼？',
+  dn:'多謝……寨裡的刀，是洛陽來的車送上山的。每月十五，車上蓋著牡丹花苗，花苗底下全是兵刃。趕車的管寨主叫「老主顧」。\n我娘還在山下等我。少俠，你……打算拿我怎麼辦？',
+  pick:{f:'c_hf1',q:'韓六縮在草垛裡，望著你。',a:['隨我去見村長，把話說清楚','你走吧，但先帶我認那條運刀的路'],
+    re:['……好。躲了一輩子，也躲不掉。我跟你去。','認路？認！認完你真放我回去看娘？']},
+  rw:{exp:80}},
+q_hf4a:{n:'供狀',line:HF,giver:'han6',to:'cunzhang',lv:3,pre:'q_hf3',br:'c_hf1:1',kind:'talk',give:'hf_gong',
+  off:'我口說無憑。這份供狀你先交給村長，我拄著棍子隨後就到。',
+  dg:'供狀……村長看了沒有？',
+  dn:'（村長看罷，嘆了口氣。）這後生倒肯認。村裡正缺個放牛的幫手，讓他做工抵過罷。\n供狀上寫得明白：刀是洛陽來的。少俠，這事得進城查。城東有個老茶客，洛陽城裡哪家母雞下了蛋他都知道，你去問他。',
+  rw:{exp:120,g:80}},
+q_hf4b:{n:'車轍',line:HF,giver:'han6',lv:3,pre:'q_hf3',br:'c_hf1:2',kind:'kill',tg:'lang',cnt:3,
+  off:'運刀走的是山道，如今餓狼佔了路。你先打發三頭，我才走得過去。',
+  dg:'狼還沒清乾淨，我這條腿可跑不過牠們。',
+  dn:'就是這條道。你看車轍：深的是去時，滿載；淺的是回時，空車。一路通到洛陽。\n要打聽城裡的事，找茶棚那個老茶客。少俠，往後若用得著韓六，我絕不推辭。',
+  rw:{exp:120,it:[['huichun',1]]}},
+q_hf5:{n:'一壺杜康',line:HF,giver:'chake_ly',lv:4,pre:['q_hf4a','q_hf4b'],kind:'item',tg:'dukang',cnt:1,
+  off:'牡丹花苗的車？嘿嘿，這事嘛……茶喝多了嘴淡。客官若弄一壺杜康來潤潤喉，老朽興許想得起些什麼。',
+  dg:'杜康呢？沒酒，老朽這記性就是不靈。',
+  dn:'好酒！聽好了：城裡運花苗的車，掛的多是牡丹商行的旗。掌櫃本人膽子小，進出貨全歸二掌櫃錢通管。\n錢通每逢十五必在城外驗貨。今兒正是十四。',
+  rw:{exp:100}},
+q_hf6:{n:'十五夜的車',line:HF,giver:'chake_ly',lv:4,pre:'q_hf5',kind:'kill',tg:'dipi',cnt:3,
+  off:'替錢通看車的是幾個潑皮，常在城外晃蕩。你打發了他們，車上自有東西可瞧。',
+  dg:'潑皮沒打發完，車近不得身。',
+  dn:'（車底暗格裡有一本帳。茶客翻了兩頁，臉色大變，忙塞回你懷裡。）\n老朽什麼也沒瞧見！某月鋼刀三十，收銀若干；某月商隊過黑風嶺，分銀若干……賣刀給賊，再叫賊劫同行的貨。好毒的算盤。\n這本東西，你可得想清楚交給誰。',
+  pick:{f:'c_hf2',q:'帳冊在手。你打算交給誰？',a:['交盟主府總管，按江湖規矩辦','交牡丹商行掌櫃，讓他自清門戶'],
+    re:['盟主府……也好。只是官面上的人，辦事總要先顧臉面。','掌櫃？他膽子比兔子還小，可到底是個本分人。你自己拿主意。']},
+  rw:{exp:150,g:100}},
+q_hf7a:{n:'尚缺人證',line:HF,giver:'mengzhu',to:'tiejiang',lv:4,pre:'q_hf6',br:'c_hf2:1',kind:'talk',give:'hf_tuo',
+  off:'（總管看罷帳冊，沉吟良久。）此事牽涉洛陽商戶，論劍在即，不宜張揚……但也不能不辦。\n光憑一本帳定不了罪。刀是好鋼，必有打造之人。帶上這份抄本，替老夫尋出那個匠人。',
+  dg:'匠人尋著了麼？',
+  dn:'（老漢看完抄本，放下鐵錘，坐了下來。）\n不用尋了。那些刀……是老漢打的。三年前錢掌櫃來訂貨，說是鏢局防身用，價錢給得厚，那時老伴病著等錢抓藥。直到你把刀放在我砧上，我才認出自己的手藝。\n少俠，老漢這張臉不值錢，只是村裡人若知道了……',
+  pick:{f:'c_hf3',q:'李鐵匠低著頭，等你一句話。',a:['此事到此為止，我替你守著','老丈，隨我一道出面作證罷'],
+    re:['……好。這份情，老漢記一輩子。往後我打的每一件鐵器，都要對得起人。','（老漢默然良久，解下圍裙。）該當的。打鐵的人，不能連自己打的東西都不敢認。']},
+  rw:{exp:160,g:80}},
+q_hf7b:{n:'落霞鐵',line:HF,giver:'zhanggui_ly',to:'tiejiang',lv:4,pre:'q_hf6',br:'c_hf2:2',kind:'talk',give:'hf_yang',
+  off:'（掌櫃兩手發抖。）錢通……他是我妻舅啊。鋪裡幾十口人指著這招牌吃飯，容我查實了再發作。\n帳上說刀是「落霞鐵」。落霞村不就一家鐵鋪麼？煩你帶這拓片回去問一問。',
+  dg:'拓片還沒給鐵匠看過？快去罷。',
+  dn:'（老漢看完拓片，放下鐵錘，坐了下來。）\n不用問了。那些刀……是老漢打的。三年前錢掌櫃來訂貨，說是鏢局防身用，價錢給得厚，那時老伴病著等錢抓藥。直到你把刀放在我砧上，我才認出自己的手藝。\n少俠，老漢這張臉不值錢，只是村裡人若知道了……',
+  pick:{f:'c_hf3',q:'李鐵匠低著頭，等你一句話。',a:['此事到此為止，我替你守著','老丈，隨我一道出面作證罷'],
+    re:['……好。這份情，老漢記一輩子。往後我打的每一件鐵器，都要對得起人。','（老漢默然良久，解下圍裙。）該當的。打鐵的人，不能連自己打的東西都不敢認。']},
+  rw:{exp:160,g:80}},
+q_hf8:{n:'當街對質',dnwho:'',line:HF,giver:'tiejiang',to:'qiantong',lv:5,pre:['q_hf7a','q_hf7b'],kind:'talk',
+  off:F=>F.c_hf3===1?'刀的事老漢不出面，可錢通那廝不會罷手。他今日就在洛陽街口。\n少俠，替老漢……也替村裡，去了結這樁事。':'老漢隨你進城。錢通今日就在洛陽街口，走，當著滿街的人，把話說清楚。',
+  dg:'錢通就在洛陽街口。',
+  fight:{tg:'b_qiantong',lv:6,say:F=>'錢通：「哪裡來的野小子，也敢翻我的帳！」\n'+(F.c_hf2===1?'「驚動了盟主府？那更留你不得！」':'「我那姊夫竟胳膊肘往外拐！好，好得很！」')+(F.c_hf3===2?'\n（李鐵匠站在你身後：「刀是我打的，銀子是你給的，老漢認了，你認不認？」）':'')},
+  dn:'（錢通跌坐在地，冷汗涔涔。）「好漢饒命！銀子都還在，我一文不少吐出來！」\n街坊漸漸圍滿了半條街。',
+  pick:{f:'c_hf4',who:'',q:'眾人看著你。如何處置錢通？',a:['押往盟主府，依律問罪','叫他當街立據，傾家賠償受害各戶，逐出洛陽'],
+    re:['盟主府弟子上前將人押走。有人叫好，也有人嘀咕：進了衙門，怕是又有銀子好使。','錢通當街畫押，寫下賠償文書。有人拍手，也有人冷笑：這等人換一座城，照樣作惡。\n落霞村的鄉親分得銀兩時，都說想當面謝你。']},
+  rw:{exp:260,g:150}},
+q_hf9:{n:'村中一席酒',line:HF,giver:'cunzhang',lv:5,pre:'q_hf8',kind:'item',tg:'jiu',cnt:2,
+  off:F=>'洛陽的事，村裡都聽說了。'+(F.c_hf4===2?'賠的銀子已分到各家。':'錢通進了盟主府，大夥心裡一塊石頭落了地。')+'\n今晚村裡擺酒，少俠替老朽打兩壺烈酒來，咱們好好喝一回。',
+  dg:'酒還沒打來？兩壺，一壺可不夠分。',
+  dn:F=>(F.c_hf1===1?'韓六端著碗，紅著眼敬了你三回。':'席間有人說，山下看見一個瘸腿後生，背著老娘往南去了。')+'\n'+
+    (F.c_hf3===2?'李鐵匠當眾認了舊事。村長沉默半晌，替他斟滿一碗：「認了，就還是咱們村的人。」':'李鐵匠整晚沒說話，只在散席時低聲道：「爐子，明日重開。」')+
+    '\n散席後，老漢捧出一柄新刀：「這一柄，老漢敢認。」',
+  rw:{exp:300,g:200,it:[['wenxin',1]],fl:'hf_done'}}
+});
+{const add=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)};
+add('cunzhang','q_hf1','q_hf9');add('tiejiang','q_hf2','q_hf8');add('han6','q_hf3','q_hf4a','q_hf4b');
+add('chake_ly','q_hf5','q_hf6');add('mengzhu','q_hf7a');add('zhanggui_ly','q_hf7b')}
+ID2LOC.length=0;ID2LOC.push(...Object.keys(LOCS));
+
+/* ===== 1.16 落霞村～洛陽：原有委託接成連環支線 ===== */
+Object.assign(ITEMS,{
+  wg_hulu:{n:'舊酒葫蘆',t:'misc',p:0,d:'磨得發亮的葫蘆，底下刻著一個「洪」字。'},
+  tj_jian:{n:'新鑄長劍',t:'misc',p:0,d:'用粗布裹著，是李鐵匠的得意之作。'},
+  hh_tie:{n:'花會請帖',t:'misc',p:0,d:'灑金紅帖，畫著一朵魏紫牡丹。'},
+  letter_hui:{n:'少林回函',t:'misc',p:0,d:'方丈親筆，紙上有淡淡檀香。'},
+  mt_ling:{n:'牛鈴',t:'misc',p:0,d:'一只黃銅小鈴，聲音清脆。'}
+});
+Object.assign(QUESTS,{
+/* 老丐 */
+q_wg2:{n:'小叫化的飯',line:'老丐的葫蘆',giver:'laogai',lv:1,pre:'m_wine',kind:'item',tg:'ganliang',cnt:3,
+  off:'酒是喝足了，可村後幾個小叫化兩天沒吃東西。少俠好事做到底，勻三份乾糧如何？',
+  dg:'娃兒們還餓著呢。三份乾糧。',dn:'好，好。肯給叫化子飯吃的人，老叫花信得過。',rw:{exp:40,it:[['jinchuang',2]]}},
+q_wg3:{n:'三十年的葫蘆',line:'老丐的葫蘆',giver:'laogai',to:'sl_master',lv:3,pre:'q_wg2',kind:'talk',give:'wg_hulu',
+  off:'老叫花還有一樁舊事。這只葫蘆，煩你帶上嵩山，交給少林方丈。他見了自然明白。',
+  dg:'葫蘆送到沒有？莫偷喝，裡頭是空的。',
+  dn:'（方丈捧著葫蘆，良久合十。）洪施主……三十年前他一句話散了萬人大幫，只說「人多了，便忘了為何討飯」。老衲以為他早已不在人世。\n施主替故人送來音信，這兩枚丹藥請收下。',
+  rw:{exp:150,it:[['dahuan',2]]}},
+/* 鐵匠 */
+q_tj2:{n:'炭窯遭殃',line:'鐵匠鋪',giver:'tiejiang',lv:2,pre:'m_smith',kind:'kill',tg:'yezhu',cnt:3,
+  off:'老漢的炭窯叫野豬拱塌了半邊，沒炭便開不得爐。少俠替我收拾三頭如何？',
+  dg:'野豬還在拱我的窯哩。',dn:'好！有了炭，老漢能打件像樣的東西了。',rw:{exp:70,g:60,it:[['jingtie',1]]}},
+q_tj3:{n:'送劍入城',line:'鐵匠鋪',giver:'tiejiang',to:'xia_ly',lv:3,pre:'q_tj2',kind:'talk',give:'tj_jian',
+  off:'洛陽有位遊俠，早年訂了一柄劍，老漢拖了半年。煩你送進城去。',
+  dg:'劍送到了麼？可別磕了刃。',
+  dn:'（遊俠拔劍出鞘，屈指一彈，清音不絕。）好劍！半年沒白等。替我謝過老丈。這點酒錢你拿著。',rw:{exp:90,g:160}},
+/* 牧童 */
+q_mt1:{n:'阿黃不見了',line:'牧童的牛',giver:'tongzi',lv:1,kind:'kill',tg:'lang',cnt:3,
+  off:'大哥哥！我家阿黃兩天沒回來了，牠缺一隻角……是不是叫狼叼走了？你幫我趕趕狼好不好？',
+  dg:'狼還在叫呢，我不敢出村。',dn:'狼少了……可是阿黃還是沒回來。（牧童扁著嘴，快哭了。）',rw:{exp:40}},
+q_mt2:{n:'缺角黃牛',line:'牧童的牛',giver:'tongzi',to:'chake_ly',lv:2,pre:'q_mt1',kind:'talk',
+  off:'村裡大人說，牛走丟了多半叫人牽進城賣了。大哥哥，你去洛陽茶棚問問好不好？',
+  dg:'問到了沒有？',dn:'缺角黃牛？西市屠戶院裡正拴著一頭，整天哞哞叫。你別急，容老朽去說說。',rw:{exp:40}},
+q_mt3:{n:'贖牛',line:'牧童的牛',giver:'chake_ly',to:'tongzi',lv:2,pre:'q_mt2',kind:'talk',give:'mt_ling',
+  off:'老朽拿半年的茶錢跟屠戶換回來了，牛明早就送回村。這只牛鈴你先帶給那娃兒，叫他安心。',
+  dg:'牛鈴送回村裡沒有？',dn:'是阿黃的鈴！大哥哥最好了！\n這是我撿到的藥草，娘說很值錢，給你！',rw:{exp:80,it:[['lingzhi',1]]}},
+/* 花會 */
+q_hh2:{n:'花會請帖',line:'牡丹花會',giver:'zhanggui_ly',to:'xia_ly',lv:2,pre:'q_ly_silk',kind:'talk',give:'hh_tie',
+  off:'花棚紮好了，只缺個鎮場面的人。煩你把這張帖子送給城裡那位遊俠。',
+  dg:'帖子送到了麼？',dn:'賞花？我這人只會舞劍。……也罷，看在掌櫃的酒份上。\n不過花會人多，城外潑皮早盯上了，得有人先清一清。',rw:{exp:50,g:30}},
+q_hh3:{n:'護花',line:'牡丹花會',giver:'xia_ly',lv:3,pre:'q_hh2',kind:'kill',tg:'dipi',cnt:4,
+  off:'潑皮若鬧了花會，洛陽的臉面往哪擱？你去打發四個，花棚這邊我守著。',
+  dg:'花會快開了，潑皮還沒清完？',dn:'花會熱鬧得很，一朵花也沒折。掌櫃叫我把謝禮轉給你。',rw:{exp:120,g:220}},
+/* 遊俠 */
+q_qg2:{n:'百里一息',line:'踏雪尋蹤',giver:'xia_ly',lv:3,pre:'q_qinggong',kind:'visit',tg:['luoxia','shaolin'],
+  off:'輕功學了不用，三日便忘。你往落霞村走一趟，再上嵩山，走完回來見我。',
+  dg:'兩處都走到了再回來。',dn:'氣息勻稱，腳下不虛。還算沒糟蹋老夫的法門。',rw:{exp:110,g:60}},
+q_qg3:{n:'問一聲好',line:'踏雪尋蹤',giver:'xia_ly',to:'laogai',lv:3,pre:'q_qg2',kind:'talk',
+  off:'老夫這身步法，原是一位老叫化指點的。他如今在落霞村曬太陽。你替我問一聲好，就說「當年的小子沒忘」。',
+  dg:'話帶到了麼？',dn:'那小子還記得？嘿……（老丐別過頭去，半晌才開口。）\n告訴他，步子再快，別忘了回頭看看。這丸藥你拿著路上用。',rw:{exp:100,it:[['huichun',2]]}},
+/* 盟主手書回函 */
+q_letter2:{n:'少林回函',line:'盟主手書',giver:'sl_master',to:'mengzhu',lv:2,pre:'m_letter',kind:'talk',give:'letter_hui',
+  off:'施主且慢。盟主府的信，老衲理當回覆。煩你順路帶回洛陽。',
+  dg:'回函尚未送到，有勞施主。',dn:'方丈的回函！有勞少俠往返奔波。盟主府不敢怠慢，這份酬謝請收下。',rw:{exp:90,g:150}}
+});
+{const add=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+add('laogai','q_wg2','q_wg3');add('tiejiang','q_tj2','q_tj3');add('tongzi','q_mt1','q_mt2');add('chake_ly','q_mt3');
+add('zhanggui_ly','q_hh2');add('xia_ly','q_hh3','q_qg2','q_qg3');add('sl_master','q_letter2')}
+
+/* ===== 1.17 開封連環任務。主線「汴水漕影」四處二選一，抉擇記在 G.flags.c_kf1～c_kf4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  kf_pai:{n:'可疑腰牌',t:'misc',p:0,d:'漕船失事處拾得，銅色新得發亮。'},
+  kf_zhuang:{n:'老周口供',t:'misc',p:0,d:'押漕老船工親口所述，按著指印。'},
+  kf_cha:{n:'府衙茶餅',t:'misc',p:0,d:'捕頭捨不得喝的一餅好茶。'},
+  kf_zhai:{n:'素齋食盒',t:'misc',p:0,d:'相國寺的素齋，三層食盒，熱氣未散。'},
+  kf_yu:{n:'家傳玉珮',t:'misc',p:0,d:'飛天大盜贓物裡的一枚舊玉，刻著「平安」。'},
+  kf_jia:{n:'汴水軟甲',t:'arm',p:700,df:7,hp:30,d:'老船工以浸油麻繩密密編成，輕而堅韌。'}
+});
+FOES.b_zhaoda={n:'鐵掌趙大',k:'man',hp:2.3,at:1.2,df:1.25,xp:3,g:4,boss:1,rb:'#4a3a34',wp:'none',hr:'scarf',drop:[['huichun',1]]};
+FOE_NOTE.b_zhaoda='看家護院，一雙肉掌開得了磚。';
+[
+  {id:'kf_alin',loc:'kaifeng',n:'阿菱',at:'gate',look:{rb:'#8a4a5a',hr:'long',wp:'bag',sc:.9},hid:()=>qDone('q_kfa2'),
+    lines:['菱角——剛上岸的菱角——','爹說，做人跟撐船一樣，寧可慢些，不能偏了。']},
+  {id:'kf_feng',loc:'kaifeng',n:'馮判官',at:'nE',look:{rb:'#3a2a4a',hr:'hat',wp:'fan'},hid:()=>(qDone('q_kfa6a')||qDone('q_kfa6b'))&&!qDone('q_kfa7'),
+    lines:['本官公務繁忙，閒雜人等退開。']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const KF='汴水漕影';
+const KF_TRUTH='（老周喘著氣）米袋上船那日，就有一半是沙。我不敢聲張……夜裡泊岸，另一半真米也叫人搬走了。搬米的那幾位，腳上穿的是僧鞋。';
+Object.assign(QUESTS,{
+q_kfa1:{n:'新得發亮的腰牌',line:KF,giver:'kf_caoguan',to:'kf_butou',lv:4,pre:'q_kf_token',kind:'talk',give:'kf_pai',
+  off:'壯士，前回多虧你。只是我越想越不對：漕船失事處拾到的這塊腰牌，銅色新得晃眼，哪像刀口上討生活的人帶的？\n我不敢自己去說。煩你交給捕頭。',
+  dg:'腰牌交給捕頭了麼？',
+  dn:'（捕頭把腰牌在指間翻了翻。）新鑄的。有人巴不得開封府以為是山賊幹的。\n壯士，這案子水深，你肯不肯再走幾步？',
+  rw:{exp:80,g:60}},
+q_kfa2:{n:'真賊假賊',line:KF,giver:'kf_butou',lv:4,pre:'q_kfa1',kind:'kill',tg:'shanzei',cnt:3,
+  off:'城外有一夥人掛著同樣的腰牌招搖。拿下三個，看看是真賊還是假賊。',
+  dg:'那夥人還沒拿下？',
+  dn:'（捕頭審了半夜。）這幾個連刀都握不穩，是人家花錢僱來做戲的。僱主是誰他們不知，只說押漕的老船工老周看見了。\n老周失蹤了。他有個女兒叫阿菱，在城門口賣菱角。衙門的人一去，她就躲。你去試試。',
+  rw:{exp:110,g:70}},
+q_kfa3:{n:'賣菱角的姑娘',line:KF,giver:'kf_alin',lv:4,pre:'q_kfa2',kind:'item',tg:'jinchuang',cnt:2,
+  off:'（阿菱盯著你看了許久。）你不是衙門的人？……\n我爹腿上挨了一刀，藏在船艙底下，傷口爛了。你若肯弄兩包金創藥來，我帶你去見他。',
+  dg:'金創藥呢？兩包。爹燒得厲害。',
+  dn:'（敷了藥，老周緩過一口氣。）姑娘信你，老漢便信你。可這地方藏不久了，追的人早晚尋來。',
+  pick:{f:'c_kf1',q:'阿菱望著你：「恩公，你說我爹該往哪兒去？」',a:['請捕頭派人看護，上衙門作證','先送進相國寺藏身養傷'],
+    re:['……衙門。好，我信你一回。','寺裡……也好。佛門清淨地，總沒人敢闖。']},
+  rw:{exp:100}},
+q_kfa4a:{n:'口供',line:KF,giver:'kf_alin',to:'kf_butou',lv:4,pre:'q_kfa3',br:'c_kf1:1',kind:'talk',give:'kf_zhuang',
+  off:'爹走不動，他說的話我都記下了，按了指印。你先送給捕頭，請他帶人來接。',
+  dg:'捕頭看了麼？爹還等著。',
+  dn:'（捕頭看罷，立時點了四名弟兄去接人。）\n口供裡寫著：'+KF_TRUTH.replace('（老周喘著氣）','')+'\n僧鞋……開封城裡和尚最多的地方，只有相國寺。你替我去探探知客僧的口風。',
+  rw:{exp:150,g:100}},
+q_kfa4b:{n:'盯梢的眼睛',line:KF,giver:'kf_alin',lv:4,pre:'q_kfa3',br:'c_kf1:2',kind:'kill',tg:'dipi',cnt:3,
+  off:'這幾天老有潑皮在附近探頭探腦。你先打發了他們，我才敢推爹上路。',
+  dg:'盯梢的還沒走，我不敢動身。',
+  dn:'爹已經進寺了。臨走前他要我把這話告訴你：\n'+KF_TRUTH+'\n知客僧聽完，一句話也沒說。恩公，你自己去問他罷。',
+  rw:{exp:150,it:[['huichun',1]]}},
+q_kfa5:{n:'寺後的粥棚',line:KF,giver:'kf_seng',lv:5,pre:['q_kfa4a','q_kfa4b'],kind:'item',tg:'ganliang',cnt:5,
+  off:'施主想問米的事？不忙。寺後有三百多口人，是黃河決口逃來的，娃兒們今日只喝了半碗稀的。\n施主先帶五份乾糧來，老衲再說。',
+  dg:'五份乾糧。娃兒們還等著。',
+  dn:'（知客僧看著娃兒們分食，低聲道。）船上那半艙真米，是老衲叫人搬的。那批米就算到了京城，也只進私庫：另外半艙沙子，是轉運判官馮大人的手筆。他吃空了漕糧，再推給水匪山賊。\n老衲不過是從賊手裡，又偷了一回。',
+  pick:{f:'c_kf2',q:'知客僧合十，等你發落。',a:['此事我須照實告訴捕頭','大師的事我不提，只追查姓馮的'],
+    re:['阿彌陀佛。老衲敢做，便敢認。施主去罷。','老衲謝過施主。只是紙包不住火，施主想清楚了便好。']},
+  rw:{exp:180}},
+q_kfa6a:{n:'黑皮匣子',line:KF,giver:'kf_butou',lv:5,pre:'q_kfa5',br:'c_kf2:1',kind:'kill',tg:'dipi',cnt:4,
+  off:'（捕頭沉默許久。）劫官米，按律是死罪。可他劫下的，是本來就要進私庫的米……\n要保那和尚，先得扳倒姓馮的。馮府帳房夜裡出門總抱一個黑皮匣子，身邊跟著幾個打手。你去。',
+  dg:'匣子到手沒有？',
+  dn:'匣子裡果然是帳：某年某月，漕米若干換沙若干，銀入某庫。鐵證如山。\n壯士，東西是你拿的，你說怎麼遞上去？',
+  pick:{f:'c_kf3',q:'帳簿在手。怎麼用它？',a:['呈給府尹，走公堂','交給說書人，當街說給全城聽'],
+    re:['好。府尹鐵面是鐵面，只是公文走起來，少說要一個月。','（捕頭苦笑。）全城都知道了，他賴也賴不掉，只是也就收不住了。']},
+  rw:{exp:200,g:120}},
+q_kfa6b:{n:'三十年的耳朵',line:KF,giver:'kf_shuoshu',lv:5,pre:'q_kfa5',br:'c_kf2:2',kind:'kill',tg:'dipi',cnt:4,
+  off:'打聽馮判官？嘿嘿，老漢說了三十年書，城裡誰家底細沒聽過。\n他帳房夜裡出門總抱一個黑皮匣子，身邊跟著幾個打手。你有本事，就把匣子取來給老漢開開眼。',
+  dg:'匣子呢？老漢的醒木都等涼了。',
+  dn:'（說書人翻了幾頁帳，鬍子直抖。）漕米換沙，銀入私庫……好傢伙！這一回書，夠老漢講半輩子。\n不過東西是你拼來的，你說了算。',
+  pick:{f:'c_kf3',q:'帳簿在手。怎麼用它？',a:['呈給府尹，走公堂','就交給老先生，當街說給全城聽'],
+    re:['也罷，穩當。老漢只當沒看過。公文慢，你可得盯緊了。','（醒木一拍）「列位看官，今日這一回，句句是真——」']},
+  rw:{exp:200,g:120}},
+q_kfa7:{n:'連夜起運',dnwho:'',line:KF,giver:'kf_butou',to:'kf_feng',lv:6,pre:['q_kfa6a','q_kfa6b'],kind:'talk',
+  off:F=>(F.c_kf3===2?'滿城都在傳馮判官的事，他狗急跳牆了。':'府尹的公文還沒下來，馮判官卻先聽到了風聲。')+'\n他要連夜把私庫的米銀運走。我的人趕到之前，你去攔住他。',
+  dg:'快去！馮判官就要走了。',
+  fight:{tg:'b_zhaoda',lv:7,say:F=>'馮判官：「趙大！把這多事的東西打出去！」'+(F.c_kf3===2?'\n（圍觀的百姓越聚越多，有人朝馮府扔菜葉。）':'')},
+  dn:'（馮判官癱坐在米袋堆裡。捕頭帶人趕到，看著滿院的米和銀箱，半晌沒出聲。）\n寺後那三百口人，今夜還餓著。官倉的封條一貼，放糧要等朝廷的旨意。',
+  pick:{f:'c_kf4',who:'開封府捕頭',q:'捕頭看向你：「壯士，這些米銀……你怎麼看？」',a:['封存還官，奏請朝廷賑濟','今夜就開倉，先發給流民'],
+    re:['捕頭抱拳：「照規矩來。我拿這身官服擔保，賑糧一定催下來。」','捕頭背過身去：「今夜我什麼也沒看見。」流民捧著米，哭聲笑聲混成一片。']},
+  rw:{exp:320,g:180}},
+q_kfa8:{n:'一餅茶',line:KF,giver:'kf_butou',to:'kf_seng',lv:6,pre:'q_kfa7',kind:'talk',give:'kf_cha',
+  off:'案子結了。有些話我穿著這身衣裳不便去說。這餅茶，你替我送給相國寺那位大師。',
+  dg:'茶送到了麼？',
+  dn:F=>(F.c_kf2===1?'（知客僧在寺裡禁足半年，仍每日熬粥。）「捕頭還肯送茶，老衲知足了。」':'（知客僧接過茶，望了望府衙的方向。）「他什麼都知道，只是不問。」')+'\n'+
+    (F.c_kf4===1?'四十天後，朝廷的賑糧到了。寺後有兩座新墳。':'流民大半已經返鄉。捕頭因「失察」被罰了三個月俸。')+'\n'+
+    (F.c_kf1===1?'阿菱的爹在衙門作完了證，如今拄著拐又上了船。':'阿菱的爹在寺裡養好了腿，幫著挑水劈柴。')+'\n（阿菱抱來一件軟甲）「爹編的。他說水上的東西，擋得住刀。」',
+  rw:{exp:320,g:150,it:[['kf_jia',1]],fl:'kf_done'}},
+/* 支線：禪茶一味之後 */
+q_kfb1:{n:'寺田遭殃',line:'相國寺素齋',giver:'kf_seng',lv:3,pre:'q_kf_tea',kind:'kill',tg:'yezhu',cnt:3,
+  off:'寺後菜田叫野豬拱得不成樣子。出家人不便動手，施主代勞如何？',
+  dg:'野豬還在拱菜。',dn:'善哉。菜保住了，今日請施主嘗嘗素齋——不，先請施主替老衲送一份。',rw:{exp:90,g:40}},
+q_kfb2:{n:'一盒素齋',line:'相國寺素齋',giver:'kf_seng',to:'kf_shuoshu',lv:3,pre:'q_kfb1',kind:'talk',give:'kf_zhai',
+  off:'說書的老先生牙口不好，又捨不得花錢吃飯。這盒素齋，煩施主送去。',
+  dg:'素齋趁熱送去。',
+  dn:'和尚有心了。老漢沒什麼回禮，這本說書的底本裡夾著幾手拳腳圖，你拿去瞧瞧。',rw:{exp:90,it:[['huichun',2]]}},
+/* 支線：飛天大盜之後 */
+q_kfc1:{n:'物歸原主',line:'鐵面無私',giver:'kf_butou',to:'kf_caoguan',lv:6,pre:'q_b_feidao',kind:'talk',give:'kf_yu',
+  off:'大盜的贓物清點完了，有一枚玉珮是漕運管事家傳的。煩你順手還給他。',
+  dg:'玉珮還沒送到？',
+  dn:'（管事摩挲著玉珮，眼眶紅了。）這是先母留下的。壯士的恩，我記下了。',rw:{exp:150,g:220}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('kf_caoguan','q_kfa1');front('kf_butou','q_kfa2','q_kfa6a','q_kfa7','q_kfa8');front('kf_alin','q_kfa3','q_kfa4a','q_kfa4b');
+front('kf_seng','q_kfa5');front('kf_shuoshu','q_kfa6b');back('kf_seng','q_kfb1','q_kfb2');back('kf_butou','q_kfc1')}
 
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
