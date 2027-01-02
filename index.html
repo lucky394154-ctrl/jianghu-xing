@@ -2930,8 +2930,12 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.22';
+const GAME_VER='1.24';
 const CHANGELOG=[
+ {v:'1.24',d:'2027/01/02',t:'半只銀鐲',a:[
+  ['新','大理、昆明、麗江的委託接成連環任務，賣花的姑娘有事相求。']]},
+ {v:'1.23',d:'2027/01/02',t:'壁中信',a:[
+  ['新','敦煌與關外的委託接成連環任務，莫高窟畫師在壁裡發現了一樣東西。']]},
  {v:'1.22',d:'2027/01/01',t:'啞書',a:[
   ['改','野外偶有高出許多的強敵（名字標紅），可以越級挑戰，不敵時也較容易脫身。'],
   ['新','成都與峨嵋的委託接成連環任務，茶館裡的說書人出事了。']]},
@@ -7616,6 +7620,213 @@ q_sc_b3:{n:'下山的經',line:'峨嵋雲深',giver:'em_lib',to:'chake_cd',lv:8,
   back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
 front('shuoshu','q_sc_a1','q_sc_a5','q_sc_a6a','q_sc_a6b','q_sc_a7','q_sc_a9');front('chake_cd','q_sc_a2','q_sc_a3','q_sc_a4a','q_sc_a4b','q_sc_a8');
 back('em_dizi','q_sc_b1','q_sc_b2');back('em_lib','q_sc_b3')}
+
+/* ===== 1.23 敦煌・嘉峪關連環任務。主線「壁中信」四處二選一，抉擇記在 G.flags.c_xx1～c_xx4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  xx_xin:{n:'壁中殘信',t:'misc',p:0,d:'藏在壁畫夾層裡的麻紙，字跡清瘦。'},
+  xx_wen:{n:'求援文書',t:'misc',p:0,d:'蓋著敦煌商會的大印，墨跡未乾。'},
+  xx_jia:{n:'戍卒家書',t:'misc',p:0,d:'摺得很小，信封磨起了毛邊。'},
+  xx_hui:{n:'半包鄉土',t:'misc',p:0,d:'用舊布包著的一捧黃土。'},
+  xx_dao:{n:'月牙刀',t:'wpn',p:1800,atk:23,spd:2,d:'刀身彎如月牙泉，老畫僧年輕時防身之物。'}
+});
+FOES.b_duyan={n:'獨眼沙蠍',k:'man',hp:2.2,at:1.25,df:1.25,xp:3,g:4,boss:1,rb:'#7a5a34',wp:'blade',hr:'turban',drop:[['xuming',1]]};
+FOE_NOTE.b_duyan='沙盜頭子，一隻眼蒙著黑布，刀從看不見的那一側來。';
+[
+  {id:'xx_duyan',loc:'dunhuang',n:'獨眼沙蠍',at:'nB',look:{rb:'#7a5a34',hr:'turban',wp:'blade'},
+    hid:()=>(qDone('q_xx_a5a')||qDone('q_xx_a5b'))&&!qDone('q_xx_a6'),lines:['看什麼？老子是正經收畫的買主。']},
+  {id:'xx_seng',loc:'dunhuang',n:'老畫僧',at:'eR',look:{rb:'#8a6a3a',hr:'monk',wp:'staff'},
+    hid:()=>qDone('q_xx_a6'),lines:['畫壁的人，手比眼記得清楚。','這裡的風沙，磨了老衲十八年。']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const XX='壁中信';
+Object.assign(QUESTS,{
+q_xx_a1:{n:'夾層裡的字',line:XX,giver:'huashi',to:'lao_dh',lv:11,kind:'talk',give:'xx_xin',
+  off:'昨日揭一面殘壁，夾層裡掉出一封信：「吾徒若見此，勿尋我。」\n這是我師父的字。他十八年前進沙漠取顏料，再沒回來，人人都說死了。\n城門那位老兵守了二十幾年，少俠拿信去問問他。',
+  dg:'老兵認得這字麼？',
+  dn:'（老兵看了一眼信，手就抖了。）「認得……十八年了。」\n他望著關外，半晌不語。「要我開口，先替我把城外那幾個沙盜清了。他們盯著這座城。」',
+  rw:{exp:300,g:150}},
+q_xx_a2:{n:'守門人的話',line:XX,giver:'lao_dh',lv:11,pre:'q_xx_a1',kind:'kill',tg:'shadao',cnt:4,
+  off:'城外有沙盜的探子，清四個，老漢再說。',
+  dg:'探子還在外頭。',
+  dn:'「那一夜是我值的門。沙盜拿刀架在他徒弟的窗下，他自己走出來，說『我跟你們走，別驚動孩子』。\n他們要的是他的手——畫假壁畫賣給外邦人。我收了一袋銀子，開了門，第二天說他迷了路。」',
+  pick:{f:'c_xx1',q:'（老兵紅著眼問：「你……打算怎麼同畫師說？」）',a:['我替你去說，不提開門的事','你自己去說，一個字也別少'],
+    re:['「……多謝。這袋銀子我一文沒敢花，日後你替我交給他。」','（他沉默很久。）「好。你陪我去。」']},
+  rw:{exp:320,g:160}},
+q_xx_a3a:{n:'替他開口',line:XX,giver:'huashi',to:'shangdui',lv:11,pre:'q_xx_a2',br:'c_xx1:1',kind:'talk',
+  off:'師父還活著？沙盜帶走的？……商隊首領走遍大漠，少俠替我問他，沙盜的畫都往哪裡賣。',
+  dg:'首領怎麼說？',
+  dn:'（商隊首領壓低聲音。）「獨眼沙蠍，專做贗畫買賣。我撞見過他寨裡有個老和尚，眼睛熬得通紅，還在畫。」\n「他寨子靠水，要找水，得先清掉水邊的狼。」',
+  rw:{exp:320,g:160}},
+q_xx_a3b:{n:'老兵的跪',line:XX,giver:'lao_dh',to:'huashi',lv:11,pre:'q_xx_a2',br:'c_xx1:2',kind:'talk',
+  off:'走罷。老漢腿不好，少俠先去叫他。',
+  dg:'畫師在等你帶話。',
+  dn:'（老兵跪在畫師面前，把那一夜原原本本說了。畫師手裡的筆掉在地上，很久沒有撿。）\n「……起來。」他只說了這兩個字。「先救人。問商隊首領，沙盜的寨子在哪。」',
+  rw:{exp:320,g:160}},
+q_xx_a4:{n:'水邊的狼',line:XX,giver:'shangdui',lv:12,pre:['q_xx_a3a','q_xx_a3b'],kind:'kill',tg:'lang',cnt:5,
+  off:'獨眼的寨子靠著一眼野泉，泉邊狼多，商隊不敢近。清五頭，我帶你認路。',
+  dg:'狼還在叫。',
+  dn:'（首領指著遠處一線炊煙。）「就是那裡。寨裡三十多號人，硬闖是送死。」',
+  pick:{f:'c_xx2',q:'「兩條路，你挑。」',a:['扮成收畫的販子混進去','修書請嘉峪關千戶發兵'],
+    re:['「販子得有貨。弄兩塊和闐美玉當定金，他才肯開門。」','「穩當，就怕千戶慢。我寫文書，你送去。」']},
+  rw:{exp:360,g:180}},
+q_xx_a5a:{n:'定金',line:XX,giver:'shangdui',lv:12,pre:'q_xx_a4',br:'c_xx2:1',kind:'item',tg:'jade',cnt:2,
+  off:'兩塊和闐美玉。河西、西域的商行都有賣。',
+  dg:'玉呢？空手去，腦袋就留在寨裡了。',
+  dn:'（兩日後你從寨裡出來。老僧在燭下作畫，趁人不備，在你掌心寫了兩個字：「三日」。）\n獨眼沙蠍三日後要親自進敦煌收尾款。',
+  rw:{exp:380,g:180}},
+q_xx_a5b:{n:'求援',line:XX,giver:'shangdui',to:'jy_qianhu',lv:12,pre:'q_xx_a4',br:'c_xx2:2',kind:'talk',give:'xx_wen',
+  off:'拿我這封文書去嘉峪關，交給守關千戶。',
+  dg:'千戶應了沒有？',
+  dn:'（守關千戶看完文書，點起烽火。）「沙盜的寨子，官兵圍三面。剩下一面，是敦煌。」\n「那獨眼的多半要從那邊逃，你守在城裡。」',
+  rw:{exp:380,g:180}},
+q_xx_a6:{n:'月夜收網',line:XX,giver:'huashi',to:'xx_duyan',dnwho:'',lv:12,pre:['q_xx_a5a','q_xx_a5b'],kind:'talk',
+  off:F=>(F.c_xx2===1?'他帶著人進城取畫了，師父被他押在身後。':'寨子破了，他挾著師父逃到城裡來了。')+'\n少俠，救他。',
+  dg:'他就在城裡。',
+  fight:{tg:'b_duyan',lv:12,say:F=>'獨眼沙蠍：「誰敢上前，老和尚的手先沒了！」'+(F.c_xx1===2?'\n老兵提著刀從巷口衝出來，把老僧撲在身下。':'')},
+  dn:'（獨眼沙蠍倒在月光裡。老僧慢慢站起來，抖了抖僧衣上的沙。）\n他懷裡抱著一卷東西——是當年被沙盜劫走的經卷，十八年沒離身。',
+  pick:{f:'c_xx3',who:'老畫僧',q:'「這些經卷，施主說，交給誰穩當？」',a:['呈交官府，登冊造庫','送回洞窟，封藏如初'],
+    re:['「官庫有鎖，也有手。老衲抄一份目錄，好叫他們少一卷都賴不掉。」','「善。壁裡藏過信，就能藏經。只盼後人揭開時，心是乾淨的。」']},
+  rw:{exp:600,g:320,it:[['huichun',2]]}},
+q_xx_a7:{n:'最後一筆',line:XX,giver:'xx_seng',lv:12,pre:'q_xx_a6',kind:'item',tg:'jade',cnt:1,
+  off:'走之前那面壁，飛天還差一隻眼睛。老衲要一塊美玉研粉。',
+  dg:'玉呢？',
+  dn:'（老僧的手抖得厲害，點了三次才點上。點完，他久久看著那隻眼睛。）\n「老衲替他們畫了一千多張假的。這一筆是真的。」',
+  pick:{f:'c_xx4',q:'（他問：「假畫害了人。老衲想走遍買主，一張張認回來。施主以為如何？」）',a:['徒弟等了你十八年，留下來教他','去罷，認回來才睡得著'],
+    re:['（他看向洞口。「……那就先教三年。三年後帶著他一起去認。」）','（他合掌。「路遠。替老衲看顧那個傻徒弟。」）']},
+  rw:{exp:380,g:180}},
+q_xx_a8:{n:'飛天有眼',line:XX,giver:'xx_seng',to:'huashi',lv:12,pre:'q_xx_a7',kind:'talk',
+  off:'去告訴我那徒兒，壁補好了，叫他來驗。',
+  dg:'他在前面等著。',
+  dn:F=>(F.c_xx1===1?'（你把老兵那袋銀子交給畫師，只說是有人欠他師父的。畫師掂了掂，沒有追問。）':'（老兵如今每天來洞口掃沙，畫師不趕他，也不同他說話。）')+'\n'+
+    (F.c_xx3===1?'官府的冊子上，一卷一卷編了號。':'那個夾層重新封上了，外頭補了一朵蓮花。')+'\n'+
+    (F.c_xx4===1?'洞裡每天響著師徒二人調顏料的聲音。':'老僧走的那天，畫師在壁上添了一個背影，極小，在飛天下面。')+
+    '\n畫師取出一口彎刀：「師父說用不著了。少俠帶著罷。」',
+  rw:{exp:620,g:280,it:[['xx_dao',1]],fl:'xx_done'}},
+/* 支線：嘉峪關家書 */
+q_xx_b1:{n:'戈壁清道',line:'關外家書',giver:'jy_shuzu',lv:9,kind:'kill',tg:'lang',cnt:4,
+  off:'信使叫狼嚇得不敢走夜路，我的家書在手裡壓了三個月。清四頭，行麼？',
+  dg:'路上還有狼嚎。',dn:'路清了！可信使又請假了……少俠，乾脆勞你替我走一趟罷。',rw:{exp:180,g:100}},
+q_xx_b2:{n:'一封家書',line:'關外家書',giver:'jy_shuzu',to:'lao_dh',lv:9,pre:'q_xx_b1',kind:'talk',give:'xx_jia',
+  off:'敦煌守城老兵是我同鄉，他認得回鄉的腳商。這封信交給他。',
+  dg:'信送到了麼？',dn:'（老兵收下信，又摸出一個舊布包。）「這是家鄉的土，我帶了二十年。讓那小子分一半去，想家的時候聞聞。」',rw:{exp:150,g:90}},
+q_xx_b3:{n:'半包鄉土',line:'關外家書',giver:'lao_dh',to:'jy_shuzu',lv:9,pre:'q_xx_b2',kind:'talk',give:'xx_hui',
+  off:'替我把這包土捎回嘉峪關。',
+  dg:'那小子收到了沒有？',dn:'（戍卒把布包貼在胸口，半天沒說話。）「……這點軍餉你拿著。別笑話我。」',rw:{exp:160,g:180}},
+/* 支線：吐魯番胡商 */
+q_xx_c1:{n:'駝掌裡的刺',line:'胡商的駝隊',giver:'tl_husheng',lv:10,kind:'kill',tg:'shaxie',cnt:4,
+  off:'沙蠍螫倒了我兩峰駱駝。客官幫忙打四隻，價錢好說。',
+  dg:'蠍子還多著呢。',dn:'好身手！駱駝能站起來了。',rw:{exp:240,g:220}},
+q_xx_c2:{n:'賒帳',line:'胡商的駝隊',giver:'tl_husheng',to:'shangdui',lv:10,pre:'q_xx_c1',kind:'talk',
+  off:'敦煌那位商隊首領欠我一匹馬錢，欠了兩年。勞客官帶句話：駱駝好了，我要上門了。',
+  dg:'話帶到沒有？',dn:'（首領一拍大腿。）「這老傢伙！拿去，藥你先收著，馬錢我自己同他算。」',rw:{exp:200,it:[['huichun',2]]}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('huashi','q_xx_a1','q_xx_a3a','q_xx_a6');front('lao_dh','q_xx_a2','q_xx_a3b');front('shangdui','q_xx_a4','q_xx_a5a','q_xx_a5b');
+front('xx_seng','q_xx_a7','q_xx_a8');back('jy_shuzu','q_xx_b1','q_xx_b2');back('lao_dh','q_xx_b3');back('tl_husheng','q_xx_c1','q_xx_c2')}
+
+/* ===== 1.24 大理・昆明・麗江連環任務。主線「半只銀鐲」四處二選一，抉擇記在 G.flags.c_nz1～c_nz4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  nz_zhuo:{n:'半只銀鐲',t:'misc',p:0,d:'斷口很舊，內壁刻著半朵茶花。'},
+  nz_jia:{n:'仿打銀鐲',t:'misc',p:0,d:'新打的，故意熏得發烏。'},
+  nz_wen:{n:'布哨文帖',t:'misc',p:0,d:'寫明幾時、何處、幾個人。'},
+  nz_lian:{n:'手書對聯',t:'misc',p:0,d:'墨寫在灑金紙上，上聯寫滇池，下聯空著。'},
+  nz_hui:{n:'東巴回聯',t:'misc',p:0,d:'下聯用東巴字畫成，旁邊注了漢文。'},
+  nz_ren:{n:'雙蝶銀刃',t:'wpn',p:1900,atk:24,spd:3,d:'白族銀匠以寒鐵打底、銀絲嵌蝶，薄而不折。'}
+});
+FOES.b_heigu={n:'黑蠱師',k:'man',hp:1.9,at:1.15,df:1.2,xp:3,g:4,boss:1,po:1,rb:'#2c2430',wp:'staff',hr:'turban',drop:[['xuming',1]]};
+FOE_NOTE.b_heigu='袖中藏蠱，沾身即毒，開打前最好備足解毒散。';
+[
+  {id:'nz_heigu',loc:'dali',n:'黑蠱師',at:'nB',look:{rb:'#2c2430',hr:'turban',wp:'staff'},
+    hid:()=>(qDone('q_nz_a5a')||qDone('q_nz_a5b'))&&!qDone('q_nz_a6'),lines:['銀鐲帶來了麼？']},
+  {id:'nz_ama',loc:'dali',n:'藍衣婦人',at:'sq',look:{rb:'#2f4a6a',hr:'turban',wp:'bag'},
+    hid:()=>qDone('q_nz_a6')&&!(qDone('q_nz_a8')&&G.flags.c_nz4===2),lines:['下關的風，還是這麼大。','她小時候怕打雷，如今還怕不怕？']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const NZ='半只銀鐲';
+Object.assign(QUESTS,{
+q_nz_a1:{n:'茶花印',line:NZ,giver:'chahua',to:'baiyin',lv:12,kind:'talk',give:'nz_zhuo',
+  off:'客官不買花也罷……我想託你一件事。阿娘走的那年我五歲，只留下這半只鐲子。\n城裡的銀匠爺爺從不肯看它。你替我拿去，他或許肯同外人說。',
+  dg:'銀匠爺爺看了麼？',
+  dn:'（銀匠只看了一眼斷口，手裡的錘子就停了。）「這是老漢打的。一對，兩個半朵茶花合起來是一朵。」\n「另一半……前些日子有個穿黑衣的拿來給老漢看過，問戴它的人在哪。」',
+  rw:{exp:340,g:170}},
+q_nz_a2:{n:'認蠱',line:NZ,giver:'baiyin',lv:12,pre:'q_nz_a1',kind:'kill',tg:'dushe',cnt:5,
+  off:'那黑衣人袖口有股腥氣。老漢要五副蛇膽配雄黃，才敢再同他打照面。',
+  dg:'蛇膽還沒齊？',
+  dn:'（銀匠把雄黃抹在門檻上。）「她娘是寨子裡最好的解蠱人。十五年前黑蠱師逼她煉蠱，她抱著蠱經跑了，把娃娃托在城裡。鐲子一分為二，一半留給娃娃。」',
+  pick:{f:'c_nz1',q:'「這些話，丫頭問起來……你看呢？」',a:['原原本本告訴她','先查清她娘是生是死，再告訴她'],
+    re:['「也好。那孩子賣了十年花，就是在等人認出那半只鐲子。」','「穩妥。給了指望又奪走，比沒有更苦。去問問城衛，近年山裡可有外鄉婦人的消息。」']},
+  rw:{exp:360,g:180}},
+q_nz_a3a:{n:'開口',line:NZ,giver:'baiyin',to:'chahua',lv:12,pre:'q_nz_a2',br:'c_nz1:1',kind:'talk',
+  off:'你去同她講。老漢嘴笨。',
+  dg:'她在城裡賣花。',
+  dn:'（她聽完，把一籃茶花放在地上，很久沒動。）「所以她不是不要我。」\n她把鐲子攥緊。「黑衣人要找她，她多半還活著。我要去找。」',
+  rw:{exp:360,g:180}},
+q_nz_a3b:{n:'打聽',line:NZ,giver:'baiyin',to:'dali_guan',lv:12,pre:'q_nz_a2',br:'c_nz1:2',kind:'talk',
+  off:'去問問城衛。',
+  dg:'城衛怎麼說？',
+  dn:'（城衛翻了半天簿子。）「蒼山腳下有個藍衣婦人，替人解蛇毒不收錢。上月叫一伙黑衣人擄走了。」\n他看向街角賣花的姑娘，「你要瞞她？她每天都來問我，有沒有外鄉婦人進城。」',
+  rw:{exp:360,g:180}},
+q_nz_a4:{n:'蠱師的爪牙',line:NZ,giver:'chahua',lv:13,pre:['q_nz_a3a','q_nz_a3b'],kind:'kill',tg:'guren',cnt:4,
+  off:F=>(F.c_nz1===1?'那些黑衣人在城外盯梢。':'（她紅著眼）「你們都當我是小孩子。城衛的話我聽見了。」\n那些黑衣人在城外盯梢。')+'\n先打掉四個，看他們急不急。',
+  dg:'外頭還有盯梢的。',
+  dn:'（蠱人身上搜出一張字條：「三日後，鐲子換人。」）她看著字條，「他要我娘交蠱經，拿我當籌碼。」',
+  pick:{f:'c_nz2',q:'（她抬頭看你：「我想親自去。你說呢？」）',a:['你帶真鐲子出面，我埋伏在旁','你別露面，打只假鐲我去接頭'],
+    re:['（她點點頭。「我賣了十年花，站街角誰也不多看一眼。」）','（她沉默半晌。「好。但你得把她帶回來見我。」）']},
+  rw:{exp:400,g:200}},
+q_nz_a5a:{n:'布哨',line:NZ,giver:'chahua',to:'dali_guan',lv:13,pre:'q_nz_a4',br:'c_nz2:1',kind:'talk',give:'nz_wen',
+  off:'光靠你一個不夠。把這帖子交給城衛，請他在巷口布幾個人。',
+  dg:'城衛肯幫麼？',
+  dn:'（城衛看完帖子，把佩刀解下來磨。）「十五年前我還是個小卒，沒攔住黑衣人。這回攔。」\n「人已經進城了。」',
+  rw:{exp:380,g:180}},
+q_nz_a5b:{n:'假鐲',line:NZ,giver:'chahua',to:'baiyin',lv:13,pre:'q_nz_a4',br:'c_nz2:2',kind:'talk',
+  off:'請銀匠爺爺照著我這只打一只。要舊，要像。',
+  dg:'鐲子打好了麼？',
+  dn:'（銀匠敲了一夜，又用煙熏舊。）「同一雙手打的，他看不出。」他遞過鐲子，「黑衣人已經進城了，自己當心。」',
+  rw:{exp:380,g:180}},
+q_nz_a6:{n:'換人',line:NZ,giver:'chahua',to:'nz_heigu',dnwho:'',lv:13,pre:['q_nz_a5a','q_nz_a5b'],kind:'talk',
+  off:F=>(F.c_nz2===1?'他到了。我就站在他對面。':'他到了。我躲在花擔後面，你去。')+'\n當心他的袖子。',
+  dg:'他就在城裡。',
+  fight:{tg:'b_heigu',lv:13,say:F=>'黑蠱師：「經呢？鐲子在這兒，人可未必在。」'+(F.c_nz2===1?'\n她揚手撒出一把雄黃：「我娘教過我這個。」':'\n黑蠱師掂了掂鐲子，臉色一變：「假的！」')},
+  dn:'（黑蠱師撲倒在花擔上，茶花散了一地。）後巷的柴房裡綁著一個藍衣婦人，懷裡死死抱著一卷蠱經。\n她抬頭看見賣花的姑娘，嘴唇動了很久，沒叫出聲。',
+  pick:{f:'c_nz3',who:'城衛',q:'「這卷蠱經是禍根。少俠說，怎麼辦？」',a:['當眾燒了','抄下解法，原本燒掉'],
+    re:['（火舌卷上紙頁。婦人看著，像卸下了一副擔子。）','「只留救人的那幾頁，好。」婦人點頭，「害人的法子，到我這裡斷了。」']},
+  rw:{exp:700,g:340,it:[['huichun',2]]}},
+q_nz_a7:{n:'解蠱',line:NZ,giver:'nz_ama',lv:13,pre:'q_nz_a6',kind:'item',tg:'jiedu',cnt:3,
+  off:'她方才沾了那人的袖子。三包解毒散，我親手配。',
+  dg:'藥呢？',
+  dn:'（她餵完藥，坐在床邊守了一夜。天亮時低聲問你。）「我丟下她十五年。我這樣的人，留下來只會再招禍。」',
+  pick:{f:'c_nz4',q:'（她問：「少俠說，我該走，還是留？」）',a:['留下。她等的是娘，不是平安','走罷。讓她送你一程，記得回來'],
+    re:['（她捂著臉哭了很久。）「……好。我學著賣花。」','（她點頭。）「我去寨裡把舊帳了了。花開第二回，我就回來。」']},
+  rw:{exp:420,g:200}},
+q_nz_a8:{n:'一朵茶花',line:NZ,giver:'nz_ama',to:'chahua',lv:13,pre:'q_nz_a7',kind:'talk',
+  off:'她醒了。你替我叫她一聲，我……叫不出口。',
+  dg:'她在等你帶話。',
+  dn:F=>(F.c_nz2===1?'「我親眼看見娘護著那卷經不放手。」':'「你把她帶回來了，說話算話。」')+'\n'+
+    (F.c_nz3===1?'城外從此少了個傳說，多了一堆紙灰。':'城衛把那幾頁解法貼在衙前，誰中了蠱都能照著抓藥。')+'\n'+
+    (F.c_nz4===1?'第二天街角多了一副花擔。一個藍衣婦人吆喝得很生硬，旁邊的姑娘笑得直不起腰。':'她送到下關風口，把兩半鐲子扣在一起，又分開，一人一半。')+
+    '\n她把一把薄刃遞給你：「銀匠爺爺早打好的，說留給帶我娘回來的人。」',
+  rw:{exp:720,g:300,it:[['nz_ren',1]],fl:'nz_done'}},
+/* 支線：昆明・麗江的對聯 */
+q_nz_b1:{n:'翠湖的蛇',line:'半副對聯',giver:'km_laozhe',lv:10,kind:'kill',tg:'dushe',cnt:4,
+  off:'老夫每日坐湖邊等下聯，近來蛇多得坐不住。少俠替我清四條。',
+  dg:'草裡還有東西在響。',dn:'清靜了。可下聯還是沒想出來。',rw:{exp:220,g:120}},
+q_nz_b2:{n:'求下聯',line:'半副對聯',giver:'km_laozhe',to:'lj_dongba',lv:10,pre:'q_nz_b1',kind:'talk',give:'nz_lian',
+  off:'麗江的東巴祭司是老夫舊友。把上聯給他，看他怎麼對。',
+  dg:'祭司怎麼說？',dn:'（祭司看了笑起來。）「他想這一聯想了多久？三年？」他提筆畫了七個東巴字。',rw:{exp:200,g:100}},
+q_nz_b3:{n:'回聯',line:'半副對聯',giver:'lj_dongba',to:'km_laozhe',lv:10,pre:'q_nz_b2',kind:'talk',give:'nz_hui',
+  off:'替我帶回去。叫他別惱，畫裡那隻鳥就是他。',
+  dg:'回聯帶到沒有？',dn:'（老者對著那隻鳥看了半天，拍腿大笑。）「工整！氣人！」他掏出一包丹藥，「拿去，老夫高興。」',rw:{exp:220,it:[['huichun',2]]}},
+/* 支線：大理城衛 */
+q_nz_c1:{n:'蒼山虎跡',line:'城衛差事',giver:'dali_guan',lv:10,kind:'kill',tg:'laohu',cnt:3,
+  off:'蒼山上下來幾頭大蟲，採藥的不敢上山。少俠若有膽，清三頭。',
+  dg:'虎嘯還聽得見。',dn:'好漢子！賞銀在此。',rw:{exp:260,g:260}},
+q_nz_c2:{n:'虎口逃生',line:'城衛差事',giver:'dali_guan',to:'baiyin',lv:10,pre:'q_nz_c1',kind:'talk',
+  off:'銀匠的外孫那天就在山上，嚇得不輕。你去告訴老人家，虎除了。',
+  dg:'告訴老人家沒有？',dn:'「除了就好，除了就好。」老人硬塞給你兩顆藥丸，「別推，推了老漢睡不著。」',rw:{exp:180,it:[['huanling',2]]}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('chahua','q_nz_a1','q_nz_a4','q_nz_a5a','q_nz_a5b','q_nz_a6');front('baiyin','q_nz_a2','q_nz_a3a','q_nz_a3b');
+front('nz_ama','q_nz_a7','q_nz_a8');back('km_laozhe','q_nz_b1','q_nz_b2');back('lj_dongba','q_nz_b3');back('dali_guan','q_nz_c1','q_nz_c2')}
 
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
