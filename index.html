@@ -1530,7 +1530,11 @@ function updatePlayer(dt){
 function setCam(vw,vh,mw,mh){
   const p=G.p;CAM.x=mw<=vw?(mw-vw)/2:clamp(p.x-vw/2,0,mw-vw);CAM.y=mh<=vh?(mh-vh)/2:clamp(p.y-vh/2,0,mh-vh);
 }
-function foeLevel(reg){return Math.max(1,Math.min(REG[reg].lv+ri(-1,1),G.p.lv+2))}
+/* 野怪等級：下限跟著角色走（不低於角色 2 級），上限放寬讓人越級：一成五是高 4～8 級的強敵，高等地域照地域等級出。1～4 級新手不出強敵 */
+function foeLevel(reg){const L=G.p.lv;
+  if(L<=4||noPass())return Math.max(1,L+ri(-2,L<=2?0:1));
+  const v=Math.random()<.15?L+ri(4,8):L+ri(-2,3);return Math.max(v,REG[reg].lv+ri(-1,1))}
+const foeStrong=lv=>lv>=G.p.lv+4;
 function bossWanted(){
   for(const id in G.qs){const q=QUESTS[id];if(G.qs[id].st==='active'&&q.kind==='kill'&&q.tg[0]==='b'&&q.tg[1]==='_'&&q.reg===LASTREG&&G.qs[id].n<q.cnt)return q}return null;
 }
@@ -1592,7 +1596,7 @@ async function handleDefeat(){
   G.busy=true;const p=G.p;await fadeTo(1);const loss=Math.floor(p.gold*.15);p.gold-=loss;
   WANDER.length=0;const s=stat();p.hp=Math.max(1,Math.round(s.mhp*.3));p.mp=Math.round(s.mmp*.3);
   await goHome(true);await fadeTo(0);
-  await say('',(loss?'你重傷昏迷，被路人救起，破財 '+loss+' 兩。':'你重傷昏迷，被路人救起。')+'\n醒來時，已在「'+LOCS[G.home].n+'」。');G.busy=false;hud();
+  await say('',(loss?'你重傷昏迷，被路人救起，破財 '+loss+' 兩。':'你重傷昏迷，被路人救起。')+'\n醒來時，已在「'+LOCS[G.home].n+'」。'+(p.pts>0?'\n（你還有 '+p.pts+' 點屬性沒分配，打開行囊分配後會強得多。）':''));G.busy=false;hud();
 }
 async function goHome(silent){
   const id=G.home&&LOCS[G.home]?G.home:'luoxia';G.mode='over';S=null;G.loc=null;const m=locXY(id);{const s=freeSpot(m.x,m.y+36,m.x,m.y);G.p.x=s.x;G.p.y=s.y}
@@ -1636,7 +1640,7 @@ function drawEnt(c,e){
   else if(e.k==='foe'){const w=e.w,f=FOES[w.foe],sc=w.boss?1.35:1;
     if(f.k==='man')drawPerson(c,w.x,w.y,{rb:f.rb,hr:f.hr,wp:f.wp,fl:w.fl||1,t:TIME,mv:1,sc});else drawBeast(c,w.x,w.y,f.k,{rb:f.rb,fl:w.fl||1,t:TIME,mv:1,sc});
     if(w.mark>0){c.save();c.font='bold 22px '+FONT_T;c.textAlign='center';c.textBaseline='bottom';c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#f6efdc';c.strokeText('！',w.x,w.y-48*sc);c.fillStyle='#b0322b';c.fillText('！',w.x,w.y-48*sc);c.restore()}
-    c.save();c.font='11px '+FONT_B;c.textAlign='center';c.fillStyle=w.boss?'#b0322b':'#2a2620';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.9)';c.strokeText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.fillText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.restore()}
+    c.save();c.font='11px '+FONT_B;c.textAlign='center';c.fillStyle=w.boss||foeStrong(w.lv)?'#b0322b':'#2a2620';c.lineWidth=3;c.strokeStyle='rgba(244,236,214,.9)';c.strokeText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.fillText(f.n+' Lv'+w.lv,w.x,w.y-(w.boss?58:44));c.restore()}
 }
 function render(){
   const c=cx;c.setTransform(DPR,0,0,DPR,0,0);
@@ -2232,7 +2236,7 @@ async function battle(foeId,lv,opt){
   const healFx=n=>{sfx('heal');addFx({k:'num',x:BT.pp.x,y:BT.pp.y-26*BT.sc,txt:'+'+n,col:'#3d7a52',dur:900});addFx({k:'rise',x:BT.pp.x,y:BT.pp.y-20*BT.sc,n:7,col:'#5d9b72',dur:800})};
   async function pTurn(a){
     if(a.k==='flee'){
-      const fc=clamp((F.boss?.5:1)*(.5+(s.spd-E.spd)*.02),.12,.9);say2('你尋隙欲走……');await sleep(300);
+      const fc=clamp((F.boss?.5:1)*(.5+(s.spd-E.spd)*.02),!F.boss&&lv>=p.lv+4?.65:.12,.9); /* 越級打不過，讓人跑得掉 */say2('你尋隙欲走……');await sleep(300);
       if(Math.random()<fc){say2('你虛晃一招，趁隙遁去。','grn');res='flee';return'end'}
       say2(F.n+'截住了去路，逃脫不得！','red');return;
     }
@@ -2926,8 +2930,13 @@ function runFx(c,p,o){
 /* ===== 更新日誌（囊中「更新日誌」頁） =====
    每次更新：在 CHANGELOG 最上方加一筆，並把 GAME_VER 改成同一版本。
    條目標籤：新＝新增　改＝調整　修＝修正 */
-const GAME_VER='1.21';
+const GAME_VER='1.22';
 const CHANGELOG=[
+ {v:'1.22',d:'2027/01/01',t:'啞書',a:[
+  ['改','野外偶有高出許多的強敵（名字標紅），可以越級挑戰，不敵時也較容易脫身。'],
+  ['新','成都與峨嵋的委託接成連環任務，茶館裡的說書人出事了。']]},
+ {v:'1.21.1',d:'2027/01/01',t:'棋逢敵手',a:[
+  ['改','野外敵人的等級改為跟著自己走，上下相差兩三級。記得分配屬性點。']]},
  {v:'1.21',d:'2027/01/01',t:'燕京舊案',a:[
   ['新','燕京的委託接成連環任務，鏢局近來夜裡不太平。']]},
  {v:'1.20',d:'2027/01/01',t:'秦中舊聲',a:[
@@ -7504,6 +7513,109 @@ q_jc_c2:{n:'薦個差事',line:'城門腳行',giver:'jiaofu',to:'zongbiaotou',lv
   back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
 front('zongbiaotou','q_jc_a1','q_jc_a3','q_jc_a4a','q_jc_a4b','q_jc_a8');front('jiaofu','q_jc_a2');
 front('jc_yan','q_jc_a5','q_jc_a6a','q_jc_a6b','q_jc_a7','q_jc_a9');back('guanyuan','q_jc_b1','q_jc_b2');back('jiaofu','q_jc_c1','q_jc_c2')}
+
+/* ===== 1.22 成都・峨嵋連環任務。主線「啞書」是查案：先查哪一頭由玩家決定。四處二選一記在 G.flags.c_sc1～c_sc4（留給日後結局用） ===== */
+Object.assign(ITEMS,{
+  sc_zhi:{n:'潦草字條',t:'misc',p:0,d:'「那碗茶」三個字，寫得紙都劃破了。'},
+  sc_zha:{n:'茶渣紙包',t:'misc',p:0,d:'碗底刮下來的殘渣，聞著微微發苦。'},
+  sc_ce:{n:'工名冊',t:'misc',p:0,d:'三十一個名字，後面一個一個畫了圈。'},
+  sc_ben:{n:'話本抄稿',t:'misc',p:0,d:'最後一回只寫了半頁。'},
+  sc_jing:{n:'平安經卷',t:'misc',p:0,d:'峨嵋師太親手抄的經，墨裡調了松煙。'},
+  sc_shan:{n:'鐵骨書扇',t:'wpn',p:1700,atk:22,spd:4,d:'說書人用了半輩子的扇子，扇骨是精鐵打的。'}
+});
+FOES.b_heisha={n:'黑煞刀客',k:'man',hp:2.4,at:1.25,df:1.25,xp:3,g:4,boss:1,rb:'#26222a',wp:'blade',hr:'scarf',drop:[['xuming',1]]};
+FOE_NOTE.b_heisha='出刀不出聲，收錢不問人。';
+[
+  {id:'sc_huoji',loc:'chengdu',n:'茶博士',at:'eR',look:{rb:'#6a5a2a',hr:'scarf',wp:'bag'},
+    hid:()=>qDone('q_sc_a3')&&!qDone('q_sc_a5'),lines:['客官，蓋碗茶一位——','我就是個摻水的，旁的事不曉得。']},
+  {id:'sc_wang',loc:'chengdu',n:'汪東家',at:'nB',look:{rb:'#5a2a4a',hr:'hat',wp:'fan'},
+    hid:()=>(qDone('q_sc_a6a')||qDone('q_sc_a6b'))&&!qDone('q_sc_a7'),lines:['鹽井的事是天災。天災，懂麼？']}
+].forEach(n=>{NPCS.push(n);NPCN[n.id]=n});
+const SC_L='啞書';
+Object.assign(QUESTS,{
+q_sc_a1:{n:'啞了的說書人',line:SC_L,giver:'shuoshu',to:'chake_cd',lv:10,kind:'talk',give:'sc_zhi',
+  off:'（說書人指指喉嚨，張嘴只有氣聲。他抖著手寫了三個字：「那碗茶」，又指向靠窗的老茶客。）',
+  dg:'（他焦急地指向老茶客。）',
+  dn:'前天夜裡他說新書，說到「鹽井塌了，東家叫人封了井口」，台下有人摔了茶碗。\n散場後他喝了一碗茶，第二天就啞了。那碗底的渣，老漢悄悄刮下來了。',
+  rw:{exp:260,g:130}},
+q_sc_a2:{n:'解嗓',line:SC_L,giver:'chake_cd',lv:10,pre:'q_sc_a1',kind:'item',tg:'jiedu',cnt:3,
+  off:'這渣是毒。趁才兩天，興許嗓子還有救。少俠弄三包解毒散來。',
+  dg:'解毒散呢？拖久了就真啞一輩子了。',
+  dn:'（三包藥灌下去，說書人咳了半天，擠出一絲沙啞的聲音：「我兄弟……在那井裡。」）\n老茶客嘆道：「下毒的事，不是唐門的手段，就是茶館裡的手腳。少俠先查哪頭？」',
+  rw:{exp:260,g:130}},
+q_sc_a3:{n:'茶渣',line:SC_L,giver:'chake_cd',lv:10,pre:'q_sc_a2',kind:'kill',tg:'zhizhu',cnt:4,
+  off:'要認這毒，得拿蛛毒來比一比。後山毒蛛多，打四隻。',
+  dg:'蛛子還沒打夠？',
+  dn:'（兩相一比，顏色氣味全不同。）老茶客瞇起眼：「不是蛛毒，是熬鹽人泡壞的苦滷，加了啞藥。能弄到的人不多。」',
+  pick:{f:'c_sc1',q:'「先查哪一頭？」',a:['去唐門問毒，認準藥路','盯住那晚添茶的茶博士'],
+    re:['「唐門長老脾氣怪，可認毒天下第一。帶上這包渣。」','「也是。誰端的碗，誰心裡有數。他就在那邊摻水呢。」']},
+  rw:{exp:280,g:140}},
+q_sc_a4a:{n:'藥路',line:SC_L,giver:'chake_cd',to:'tm_master',lv:10,pre:'q_sc_a3',br:'c_sc1:1',kind:'talk',give:'sc_zha',
+  off:'把茶渣拿去唐門。就說成都茶館有人請他老人家掌掌眼。',
+  dg:'長老怎麼說？',
+  dn:'（唐門長老捻起一點渣，冷笑。）「苦滷摻啞草。唐門若要人閉嘴，不用這麼粗的活。」\n「這是鹽井上的東西。城裡開井的，姓汪。」',
+  rw:{exp:300,g:150}},
+q_sc_a4b:{n:'添茶的手',line:SC_L,giver:'chake_cd',to:'sc_huoji',lv:10,pre:'q_sc_a3',br:'c_sc1:2',kind:'talk',
+  off:'去問他：那晚的茶，是誰叫他添的。',
+  dg:'他招了沒有？',
+  dn:'（茶博士的手抖得茶水潑了一桌。）「十兩銀子……說只是讓他歇幾天嗓子！我真不曉得會啞。」\n「給錢的是汪家的管事。開鹽井那個汪家。」',
+  rw:{exp:300,g:150}},
+q_sc_a5:{n:'封口的刀',line:SC_L,giver:'shuoshu',lv:11,pre:['q_sc_a4a','q_sc_a4b'],kind:'kill',tg:'paoge',cnt:4,
+  off:'（說書人啞著嗓子：「他們……知道你查了。今晚要燒我的稿子。」）',
+  dg:'（他指指窗外的人影。）',
+  dn:'（亂刀幫眾丟下火把跑了。）說書人從灶灰裡掏出一本冊子：「井上三十一個人的名字。塌的那天，汪家怕賠銀子，下令封了井口。裡頭……還有人在敲。」',
+  pick:{f:'c_sc2',q:'（他看著你：「怎麼辦？」）',a:['帶著工名冊，直接去報官','讓他照舊開書，引汪家自己跳出來'],
+    re:['（他點點頭，把冊子鄭重交到你手上。）','（他眼睛亮了。「啞著說……也要說完。」）']},
+  rw:{exp:340,g:160}},
+q_sc_a6a:{n:'遞狀',line:SC_L,giver:'shuoshu',lv:11,pre:'q_sc_a5',br:'c_sc2:1',kind:'kill',tg:'dushe',cnt:5,
+  off:'（老茶客替他說：「進城的官道叫汪家的人看住了，只能走山路。山路上蛇多，少俠開道。」）',
+  dg:'山路上的蛇還沒清。',
+  dn:'（狀紙與工名冊送進了府衙。）三日後批下來：開井驗屍。\n汪東家聞訊，親自帶人進城，要攔開井的差役。',
+  rw:{exp:340,g:160}},
+q_sc_a6b:{n:'開書',line:SC_L,giver:'shuoshu',to:'chake_cd',lv:11,pre:'q_sc_a5',br:'c_sc2:2',kind:'talk',give:'sc_ben',
+  off:'（他塞給你一疊抄稿：「我出不了聲。請老茶客……替我唸。」）',
+  dg:'老茶客肯唸麼？',
+  dn:'（老茶客戴上眼鏡，一字一字唸。唸到第十七個名字，滿堂沒人喝茶了。唸到第三十一個，有婦人哭出聲來。）\n汪東家聞訊，帶著人闖進城裡來了。',
+  rw:{exp:340,g:160}},
+q_sc_a7:{n:'井口',line:SC_L,giver:'shuoshu',to:'sc_wang',dnwho:'',lv:11,pre:['q_sc_a6a','q_sc_a6b'],kind:'talk',
+  off:'（說書人抓住你的袖子：「他來了……帶著刀客。」）',
+  dg:'（他指著汪東家的方向。）',
+  fight:{tg:'b_heisha',lv:11,say:F=>'汪東家：「一個啞巴的胡話，也值得你拚命？黑煞，做了！」'+(F.c_sc2===2?'\n滿街聽過書的人圍了上來，堵住了巷口。':'')},
+  dn:'（黑煞的刀脫手飛出，插在茶館門柱上。汪東家退到牆角，嘴裡反覆只有一句：「是天災，是天災……」）',
+  pick:{f:'c_sc3',who:'老茶客',q:'「人拿下了。井上那些家屬都趕來了——你怎麼發落？」',a:['押送官府，依律治罪','先讓家屬當面問他，問完再送官'],
+    re:['「穩當。只是老漢得天天去衙門口坐著，免得他使銀子。」','「問罷。他欠她們一個當面的回話。誰敢動手，老漢拿茶碗砸誰。」']},
+  rw:{exp:560,g:300,it:[['huichun',2]]}},
+q_sc_a8:{n:'半頁',line:SC_L,giver:'chake_cd',to:'shuoshu',lv:11,pre:'q_sc_a7',kind:'talk',
+  off:'他的嗓子好不全了。最後一回書，寫了半頁就停筆。少俠去看看他。',
+  dg:'去看看他罷。',
+  dn:F=>'（說書人坐在井邊。）'+(F.c_sc3===1?'「判了……流三千里。」':'「她們問他，他答不出。後來……跪下了。」')+
+    '\n他用沙啞得幾乎聽不見的聲音說：「我這嗓子，往後撐不起一場書了。」',
+  pick:{f:'c_sc4',q:'（你怎麼勸他？）',a:['收個徒弟，把這部書傳下去','慢慢養著，等嗓子回來自己說'],
+    re:['（他想了很久。「茶博士那小子……耳朵倒好。欠我的，讓他用一輩子還。」）','（他笑了笑，把半頁稿紙折起來收進懷裡。「好。這半頁，我自己留著說。」）']},
+  rw:{exp:360,g:160}},
+q_sc_a9:{n:'驚堂木響',line:SC_L,giver:'shuoshu',lv:11,pre:'q_sc_a8',kind:'kill',tg:'paoge',cnt:3,
+  off:'（「汪家散了，幫閒的還在街上尋仇。再清一回，茶館才開得了門。」）',
+  dg:'（他指指街角。）',
+  dn:F=>(F.c_sc1===1?'唐門長老托人捎話：下回再有這種粗活的毒，不必拿來污他的眼。':'茶博士如今添水之前，總要自己先嚐一口。')+'\n'+
+    (F.c_sc2===1?'府衙門前立了塊碑，刻著三十一個名字。':'那三十一個名字，成都的茶館裡人人背得出來。')+'\n'+
+    (F.c_sc4===1?'驚堂木一響，開口的是個生嫩的嗓子；老先生坐在角落，一句一句跟著默唸。':'一個月後驚堂木又響了。聲音啞得像磨刀石，滿堂卻沒有一個人敢咳嗽。')+
+    '\n他把那把鐵骨扇推到你面前：「說書人的傢伙……你拿著，比我有用。」',
+  rw:{exp:580,g:260,it:[['sc_shan',1]],fl:'sc_done'}},
+/* 支線：峨嵋 */
+q_sc_b1:{n:'偷包的猴',line:'峨嵋雲深',giver:'em_dizi',lv:8,kind:'kill',tg:'yuanhou',cnt:4,
+  off:'山道上那幾隻惡猿又搶香客的包袱，把我的經卷也叼走了。少俠幫幫忙。',
+  dg:'猴子還在樹上笑我呢。',dn:'經卷搶回來了！就是缺了個角……師太大約看不出來。',rw:{exp:200,g:120}},
+q_sc_b2:{n:'缺角經',line:'峨嵋雲深',giver:'em_dizi',to:'em_lib',lv:8,pre:'q_sc_b1',kind:'talk',
+  off:'這卷經要還給靜慧師太。我不敢去，你替我送。',
+  dg:'師太怎麼說？',dn:'「缺角處正是『無嗔』二字。」師太淡淡一笑，「告訴那孩子，抄一百遍。少俠辛苦。」',rw:{exp:160,it:[['huanling',2]]}},
+q_sc_b3:{n:'下山的經',line:'峨嵋雲深',giver:'em_lib',to:'chake_cd',lv:8,pre:'q_sc_b2',kind:'talk',give:'sc_jing',
+  off:'成都有位老茶客，年年供燈。這卷平安經，勞少俠帶給他。',
+  dg:'經送到了麼？',dn:'（老茶客雙手接過。）「師太還記得老漢。」他摸出一錠銀子，「香油錢少俠不肯收，茶錢總要收的。」',rw:{exp:150,g:200}}
+});
+{const front=(nid,...ids)=>{const n=NPCN[nid];n.q=(n.q||[]).filter(k=>!ids.includes(k));n.q.unshift(...ids)},
+  back=(nid,...ids)=>{const n=NPCN[nid];n.q=n.q||[];ids.forEach(k=>{if(!n.q.includes(k))n.q.push(k)})};
+front('shuoshu','q_sc_a1','q_sc_a5','q_sc_a6a','q_sc_a6b','q_sc_a7','q_sc_a9');front('chake_cd','q_sc_a2','q_sc_a3','q_sc_a4a','q_sc_a4b','q_sc_a8');
+back('em_dizi','q_sc_b1','q_sc_b2');back('em_lib','q_sc_b3')}
 
 (function boot(){
   $('h-quest').style.whiteSpace='pre-line';
